@@ -28,6 +28,9 @@ interface DocumentStoreInterface
     /** @return array<string,mixed> l'elemento caricato */
     public function uploadFile(string $localPath, string $name, string $mime, string $parentId): array;
 
+    /** Scarica il file in $target (per farlo leggere all'IA); false se manca o supera $maxBytes. */
+    public function downloadFile(string $id, string $target, int $maxBytes, ?int $sizeBytes = null): bool;
+
     public function rename(string $id, string $name): void;
 
     /** Nel cestino: si recupera dal Drive per 30 giorni, mai cancellato per sempre da qui. */

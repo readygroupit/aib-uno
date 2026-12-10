@@ -24,4 +24,5 @@ final class Document extends AbstractModel
     public ?string $syncedAt = null;
     public ?int $taskId = null;
     public ?string $localPath = null;
+    public ?string $analyzedAt = null;
 }

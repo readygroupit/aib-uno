@@ -265,7 +265,12 @@ final class GoogleDriveConnector extends AbstractOAuthConnector implements Redir
 
     public function download(MediaAsset $asset, string $target, int $maxBytes): bool
     {
-        if ($asset->sizeBytes !== null && $asset->sizeBytes > $maxBytes) {
+        return $this->downloadFile((string) $asset->externalId, $target, $maxBytes, $asset->sizeBytes !== null ? (int) $asset->sizeBytes : null);
+    }
+
+    public function downloadFile(string $id, string $target, int $maxBytes, ?int $sizeBytes = null): bool
+    {
+        if ($sizeBytes !== null && $sizeBytes > $maxBytes) {
             return false;
         }
         $token = $this->accessToken();
@@ -273,7 +278,7 @@ final class GoogleDriveConnector extends AbstractOAuthConnector implements Redir
             throw new ConnectorException('Google Drive non e\' collegato o l\'accesso e\' scaduto.');
         }
         $handle = fopen($target, 'wb');
-        $curl = curl_init(self::API . '/files/' . rawurlencode((string) $asset->externalId) . '?alt=media&supportsAllDrives=true');
+        $curl = curl_init(self::API . '/files/' . rawurlencode($id) . '?alt=media&supportsAllDrives=true');
         curl_setopt_array($curl, [
             CURLOPT_HTTPHEADER => ["Authorization: Bearer {$token}"],
             CURLOPT_FILE => $handle,

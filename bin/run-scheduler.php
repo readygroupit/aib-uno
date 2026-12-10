@@ -65,6 +65,8 @@ if (in_array('notifications', $installed, true)) {
 if (in_array('documents', $installed, true) && in_array('connectors', $installed, true)) {
     $registry->register('sync_documents', \App\Job\Handler\SyncDocumentsHandler::class);
     $scheduledJobs->ensureRecurring('sync_documents', 15);
+    $registry->register('describe_documents', \App\Job\Handler\DescribeDocumentsHandler::class);
+    $scheduledJobs->ensureRecurring('describe_documents', 10);
 }
 
 if (in_array('assistant', $installed, true)) {

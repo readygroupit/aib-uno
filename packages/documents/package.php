@@ -60,6 +60,7 @@ return [
                 // Caricato da una fase del progetto; finche' il Drive non c'e', il file sta qui (local_path) e poi parte.
                 'task_id' => ['sql' => 'INT UNSIGNED', 'label' => 'Attivita\'', 'base' => true, 'nullable' => true, 'format' => 'integer'],
                 'local_path' => ['sql' => 'VARCHAR(500)', 'label' => 'In attesa del Drive', 'base' => true, 'nullable' => true],
+                'analyzed_at' => ['sql' => 'DATETIME', 'label' => 'Letto dall\'IA il', 'base' => true, 'nullable' => true, 'format' => 'datetime'],
             ],
             'layout' => [
                 'sections' => [

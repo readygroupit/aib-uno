@@ -215,8 +215,90 @@ final class DocumentService
         if ($folder->workOrderId !== null) {
             $this->container->get(WorkOrderRepository::class)->update((int) $folder->workOrderId, ['last_activity_at' => date('Y-m-d H:i:s')]);
         }
+        // Subito, con il file ancora qui: "Cosa contiene" e parole chiave senza riscaricarlo.
+        $this->describeQuietly($this->documents()->find($id), $localPath);
 
         return $this->documents()->find($id);
+    }
+
+    /**
+     * Fa leggere il file all'IA (DocumentAnalyzer) e scrive "Cosa contiene"
+     * e le parole chiave, senza toccare quello che qualcuno ha gia' scritto.
+     * $localFile: il file appena caricato; senza, quello in attesa o, se
+     * serve, scaricato dal Drive. Segna il file come letto anche quando non
+     * c'e' niente da leggere (video, file di grafica...), cosi' non ci si
+     * riprova. @return bool vero se ha scritto qualcosa
+     */
+    public function describe(Document $document, ?string $localFile = null): bool
+    {
+        $data = ['analyzed_at' => date('Y-m-d H:i:s')];
+        $temp = null;
+        try {
+            if (DocumentAnalyzer::canRead($document->mimeType, $document->name)) {
+                $file = $localFile !== null && is_file($localFile) ? $localFile : null;
+                if ($file === null && $document->localPath !== null && is_file((string) $document->localPath)) {
+                    $file = (string) $document->localPath;
+                }
+                if ($file === null && $this->isReady() && !str_starts_with((string) $document->externalId, 'local:')) {
+                    $temp = (string) tempnam(sys_get_temp_dir(), 'uno-doc-');
+                    $file = $this->store()->downloadFile((string) $document->externalId, $temp, DocumentAnalyzer::MAX_BYTES, $document->sizeBytes !== null ? (int) $document->sizeBytes : null) ? $temp : null;
+                }
+                $result = $file !== null && filesize($file) <= DocumentAnalyzer::MAX_BYTES
+                    ? $this->container->get(DocumentAnalyzer::class)->analyze($document, $file)
+                    : null;
+                if ($result !== null && trim((string) $document->description) === '' && $result['description'] !== '') {
+                    $data['description'] = $result['description'];
+                }
+                if ($result !== null && trim((string) $document->tags) === '' && $result['tags'] !== '') {
+                    $data['tags'] = $result['tags'];
+                }
+            }
+        } finally {
+            if ($temp !== null && is_file($temp)) {
+                unlink($temp);
+            }
+        }
+        $this->documents()->update((int) $document->id, $data);
+
+        return count($data) > 1;
+    }
+
+    /** Come describe(), ma un errore (IA o Drive) non ferma il caricamento: ci riprova il giro periodico. */
+    private function describeQuietly(?Document $document, ?string $localFile): void
+    {
+        if ($document === null || !$this->container->get(DocumentAnalyzer::class)->isAvailable()) {
+            return;
+        }
+        try {
+            $this->describe($document, $localFile);
+        } catch (\Throwable) {
+        }
+    }
+
+    /**
+     * Il giro periodico: i file non ancora letti (arrivati dal Drive o
+     * caricati quando l'IA non rispondeva), $limit per volta.
+     *
+     * @return array{done: int, empty: int, failed: int}
+     */
+    public function describePending(int $limit): array
+    {
+        $outcome = ['done' => 0, 'empty' => 0, 'failed' => 0];
+        foreach ($this->documents()->findToAnalyze($limit) as $document) {
+            try {
+                $this->describe($document) ? $outcome['done']++ : $outcome['empty']++;
+            } catch (ConnectorException) {
+                // Il Drive non risponde: si riprova al prossimo giro, senza segnarlo letto.
+                $outcome['failed']++;
+                break;
+            } catch (\Throwable) {
+                // L'IA non ce l'ha fatta con questo file: lo si segna letto, resta con nome e cartella.
+                $this->documents()->update((int) $document->id, ['analyzed_at' => date('Y-m-d H:i:s')]);
+                $outcome['failed']++;
+            }
+        }
+
+        return $outcome;
     }
 
     /**
@@ -273,6 +355,7 @@ final class DocumentService
             'synced_at' => date('Y-m-d H:i:s'),
         ]);
         $this->container->get(WorkOrderRepository::class)->update((int) $order->id, ['last_activity_at' => date('Y-m-d H:i:s')]);
+        $this->describeQuietly($this->documents()->find($id), $target);
 
         return $this->documents()->find($id);
     }

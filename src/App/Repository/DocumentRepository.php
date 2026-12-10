@@ -94,6 +94,14 @@ final class DocumentRepository extends AbstractRepository
         return array_map(static fn (array $row) => Document::fromArray($row), $rows);
     }
 
+    /** I file che l'IA non ha ancora letto, i piu' recenti prima. @return Document[] */
+    public function findToAnalyze(int $limit): array
+    {
+        $rows = $this->db->fetchAll('SELECT * FROM documents WHERE status != 0 AND trashed_at IS NULL AND analyzed_at IS NULL ORDER BY id DESC LIMIT ' . max(1, $limit));
+
+        return array_map(static fn (array $row) => Document::fromArray($row), $rows);
+    }
+
     /** I file caricati quando il Drive non c'era: da mandare. @return Document[] */
     public function findPendingLocal(): array
     {

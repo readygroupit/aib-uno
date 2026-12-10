@@ -7,7 +7,8 @@
 -- 23/10 preventivi, richieste, archivio, ferie, spese - 25/11 processi, agenti, documenti -
 -- 25/11 sera: clienti da guardare (casi), riepilogo del mattino, resoconto della settimana -
 -- 25/11 notte: email lette dall'assistente (progetto e nota sulle richieste) -
--- 10/12: permesso "Lavorare le fasi di tutti" (ognuno lavora solo le sue fasi).
+-- 10/12: permesso "Lavorare le fasi di tutti" (ognuno lavora solo le sue fasi) -
+-- 10/12: documenti letti dall'IA (colonna analyzed_at).
 
 
 -- ======================================================================
@@ -1794,3 +1795,14 @@ INSERT IGNORE INTO profile_permissions (profile_id, permission_id, status, creat
 SELECT pr.id, pe.id, 1, NOW(), 1 FROM profiles pr JOIN permissions pe
 WHERE pr.status = 1 AND pe.status = 1 AND pe.code = 'work_orders.manage'
   AND pr.name IN ('Amministratore', 'Direzione', 'Team leader e amministrazione');
+
+
+-- ======================================================================
+-- Parte: 2026_12_10_1400_uno_documenti_letti_ia
+-- ======================================================================
+-- Documenti letti dall'IA (App\Documents\DocumentAnalyzer): quando, cosi' ogni file si legge una volta sola.
+-- Rilanciabile: aggiunge la colonna solo se manca.
+SELECT IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'documents' AND COLUMN_NAME = 'analyzed_at') = 0, 'ALTER TABLE `documents` ADD COLUMN `analyzed_at` DATETIME NULL AFTER `local_path`', 'DO 0') INTO @add_doc_analyzed;
+PREPARE add_doc_analyzed FROM @add_doc_analyzed;
+EXECUTE add_doc_analyzed;
+DEALLOCATE PREPARE add_doc_analyzed;

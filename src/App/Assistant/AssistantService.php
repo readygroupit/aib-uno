@@ -137,9 +137,9 @@ final class AssistantService
      *
      * @return list<array<string,mixed>>
      */
-    private function preparedItems(int $userId): array
+    private function preparedItems(int $userId, ?array $all = null): array
     {
-        $items = array_values(array_filter($this->collect($userId), static fn (array $i) => $i['user'] === $userId));
+        $items = $this->collect($userId, $all);
         $actions = $this->container->get(AssistantActionRepository::class);
         // Un sollecito gia' preparato o deciso: si mostra quello, non di nuovo l'avviso.
         $items = array_values(array_filter(array_map(function (array $item) use ($actions) {
@@ -156,6 +156,8 @@ final class AssistantService
                     ['label' => 'Non serve', 'action' => '/assistente/azioni/' . $action->id . '/scarta', 'variant' => 'ghost'],
                 ], $item['actions']);
                 $item['why'] .= ' Il messaggio e\' pronto.';
+                // Testo scritto dall'AI (sul cliente, o leggendo la sua email): la stellina.
+                $item['ai'] = !empty($item['ai']) || preg_match("/scritt[oa] dall'assistente/i", (string) $action->body) === 1;
             } elseif ($item['autonomy'] !== AssistantRules::AUTONOMY_NOTICE) {
                 $item['actions'] = array_merge([
                     ['label' => 'Prepara il messaggio', 'action' => '/assistente/prepara', 'body' => ['rule' => $item['rule'], 'key' => $item['dedupe']], 'variant' => 'primary', 'icon' => 'wand-magic-sparkles'],
@@ -217,15 +219,18 @@ final class AssistantService
      *
      * @return array{summary:string, colleagues:list<array<string,mixed>>, count:int}
      */
-    public function colleaguesFor(int $userId): array
+    public function colleaguesFor(int $userId, ?array $all = null): array
     {
-        $items = $this->preparedItems($userId);
+        $items = $this->preparedItems($userId, $all);
         $config = (array) ($this->container->get(\App\Core\Config::class)->get('assistant.colleagues') ?? []);
         $rank = ['oggi' => 0, 'presto' => 1, 'importante' => 2, 'idea' => 3];
         $tags = ['oggi' => 'Oggi', 'presto' => 'Presto', 'importante' => 'Importante', 'idea' => 'Idea'];
         $colleagues = [];
         $counts = ['oggi' => 0, 'presto' => 0, 'importante' => 0, 'idea' => 0];
         foreach (AssistantRules::COLLEAGUES as $key => $meta) {
+            if (isset($meta['permission']) && !$this->can($userId, (string) $meta['permission'])) {
+                continue;
+            }
             $meta = array_merge($meta, array_intersect_key((array) ($config[$key] ?? []), array_flip(['name', 'role', 'color', 'more'])));
             $mine = array_values(array_filter($items, static fn (array $i) => in_array($i['rule'], $meta['rules'], true)));
             foreach ($mine as &$item) {
@@ -245,7 +250,7 @@ final class AssistantService
                 'count' => count($mine),
                 'tone' => isset($byUrgency['oggi']) ? 'urgent' : (isset($byUrgency['presto']) ? 'soon' : (count($mine) > 0 ? 'calm' : 'none')),
                 'say' => self::colleagueLine($byUrgency),
-                'items' => array_map(static fn (array $i) => array_intersect_key($i, array_flip(['title', 'why', 'href', 'context', 'contextHref', 'actions', 'urgency', 'tag', 'who'])), array_slice($mine, 0, 3)),
+                'items' => array_map(static fn (array $i) => array_intersect_key($i, array_flip(['title', 'why', 'href', 'context', 'contextHref', 'actions', 'urgency', 'tag', 'who', 'ai'])), array_slice($mine, 0, 3)),
                 'more' => count($mine) > 3 ? ((string) $meta['more']) . ' (' . (count($mine) - 3) . ' in piu\')' : null,
             ];
         }
@@ -261,6 +266,38 @@ final class AssistantService
             'colleagues' => $colleagues,
             'count' => array_sum($counts),
         ];
+    }
+
+    /**
+     * Le cose di una persona per il riepilogo del mattino: con l'urgenza, il
+     * collega che le dice e i pulsanti, dalla piu' urgente.
+     *
+     * @return list<array<string,mixed>>
+     */
+    public function briefItems(int $userId, ?array $all = null): array
+    {
+        $agentOf = [];
+        foreach (AssistantRules::COLLEAGUES as $key => $meta) {
+            if (isset($meta['permission']) && !$this->can($userId, (string) $meta['permission'])) {
+                continue;
+            }
+            foreach ($meta['rules'] as $code) {
+                $agentOf[$code] = $key;
+            }
+        }
+        $rank = ['oggi' => 0, 'presto' => 1, 'importante' => 2, 'idea' => 3];
+        $items = [];
+        foreach ($this->preparedItems($userId, $all) as $item) {
+            if (!isset($agentOf[$item['rule']])) {
+                continue;
+            }
+            $item['urgency'] = AssistantRules::URGENCY[$item['rule']] ?? 'importante';
+            $item['agent'] = $agentOf[$item['rule']];
+            $items[] = $item;
+        }
+        usort($items, static fn (array $a, array $b) => [$rank[$a['urgency']], $a['section'] === 'decide' ? 0 : 1] <=> [$rank[$b['urgency']], $b['section'] === 'decide' ? 0 : 1]);
+
+        return $items;
     }
 
     /**
@@ -280,6 +317,9 @@ final class AssistantService
         $result = [];
 
         foreach (AssistantRules::COLLEAGUES as $key => $meta) {
+            if (isset($meta['permission']) && !$this->can($userId, (string) $meta['permission'])) {
+                continue;
+            }
             $meta = array_merge($meta, array_intersect_key((array) ($config[$key] ?? []), array_flip(['name', 'role', 'color', 'more', 'ask'])));
             $mine = array_values(array_filter($items, static fn (array $i) => in_array($i['rule'], $meta['rules'], true)));
             $byGroup = [];
@@ -287,7 +327,7 @@ final class AssistantService
                 $urgency = AssistantRules::URGENCY[$item['rule']] ?? 'importante';
                 $item['urgency'] = $urgency;
                 $item['tag'] = $item['when'] ?? $tags[$urgency];
-                $byGroup[$urgency][] = array_intersect_key($item, array_flip(['title', 'why', 'href', 'context', 'contextHref', 'actions', 'urgency', 'tag', 'who']));
+                $byGroup[$urgency][] = array_intersect_key($item, array_flip(['title', 'why', 'href', 'context', 'contextHref', 'actions', 'urgency', 'tag', 'who', 'ai']));
             }
             $sections = [];
             foreach ($groups as $urgency => $title) {
@@ -353,7 +393,8 @@ final class AssistantService
                 'tone' => isset($counts['oggi']) ? 'urgent' : (isset($counts['presto']) ? 'soon' : (count($mine) > 0 ? 'calm' : 'none')),
                 'hello' => $hello,
                 'sections' => $sections,
-                'done' => array_slice(array_map(static fn (array $d) => array_diff_key($d, ['at' => 1]), $done), 0, 8),
+                // 'at' resta: nella vista "Tutto" serve a mettere in ordine le cose di tutti.
+                'done' => array_slice($done, 0, 8),
                 'rules' => $rules,
                 'ask' => 'Chiedi a ' . $meta['name'] . ': "' . ($meta['ask'] ?? '') . '"',
                 'rulesHref' => $canManage ? '/assistente/regole#' . $key : null,
@@ -390,7 +431,11 @@ final class AssistantService
      * Il giro programmato: avvisi (una volta per episodio) e solleciti
      * preparati o mandati secondo l'autonomia della regola.
      *
-     * @return array{notified:int, proposed:int, sent:int}
+     * Prima i casi aperti (un cliente da guardare tutto insieme, vedi
+     * CaseService): si aprono, cambiano o si chiudono, e lo si dice solo
+     * quando cambia qualcosa.
+     *
+     * @return array{notified:int, proposed:int, sent:int, opened:int, changed:int, closed:int}
      */
     public function run(): array
     {
@@ -398,9 +443,18 @@ final class AssistantService
         $actions = $this->container->get(AssistantActionRepository::class);
         $notifications = $this->container->get(NotificationService::class);
 
-        foreach ($this->collect(null) as $item) {
+        $all = $this->collect(null);
+        $result += $this->container->get(CaseService::class)->sync($this->today);
+        foreach ($all as $item) {
             if (isset($item['proposal']) && $item['autonomy'] !== AssistantRules::AUTONOMY_NOTICE) {
-                if ($actions->findByKey('proposal:' . $item['dedupe']) !== null) {
+                $existing = $actions->findByKey('proposal:' . $item['dedupe']);
+                if ($existing !== null) {
+                    // La risposta a un'email e' preparata quando arriva: se la regola e' "in automatico" parte qui.
+                    if ($item['rule'] === 'request_new' && $item['autonomy'] === AssistantRules::AUTONOMY_AUTO && $existing->stage === 'proposta') {
+                        $this->send((int) $existing->id, null);
+                        $notifications->notify($item['user'], NotificationTypes::ASSISTANT, "Ho risposto a {$item['context']}", $existing->emailSubject, '/richieste/' . $item['entityId'], 'assistant_actions', (int) $existing->id);
+                        $result['sent']++;
+                    }
                     continue;
                 }
                 $action = $this->prepare($item);
@@ -488,6 +542,9 @@ final class AssistantService
             }
             $this->container->get(\App\Customers\CustomerFollowUpService::class)->contacted((int) $action->entityId);
         }
+        if ($sent > 0 && $action->ruleCode === 'payment_late' && preg_match('/^proposal:payment_late:(\d+):/', (string) $action->dedupeKey, $m)) {
+            $this->container->get(\App\Repository\InstallmentRepository::class)->update((int) $m[1], ['reminder_sent_at' => date('Y-m-d H:i:s')]);
+        }
         if ($action->entityType === 'work_orders' && $action->entityId !== null) {
             $data = ['last_activity_at' => date('Y-m-d H:i:s')];
             if ($action->ruleCode === 'client_no_answer') {
@@ -548,14 +605,48 @@ final class AssistantService
      *
      * @return list<array<string,mixed>>
      */
-    public function collect(?int $forUser): array
+    public function collect(?int $forUser, ?array $all = null): array
     {
+        // Tutto, per tutti, una volta: chi chiama piu' viste (la home, il
+        // riepilogo del mattino) lo passa in $all invece di ricalcolarlo.
+        $all ??= $this->collectAll();
+        if ($forUser === null) {
+            return $all;
+        }
+        $mine = array_values(array_filter($all, static fn (array $i) => $i['user'] === $forUser));
+
+        return array_merge($mine, $this->lateTasks($forUser, $this->shownTasks));
+    }
+
+    /** @var array<int,bool> le fasi gia' dette come "tocca a te", da non ripetere tra le attivita' in ritardo */
+    private array $shownTasks = [];
+
+    /**
+     * Le cose di oggi per tutti, gia' messe d'accordo tra i colleghi (vedi
+     * CaseService::arbitrate: niente proposte a chi ha problemi aperti).
+     *
+     * @return list<array<string,mixed>>
+     */
+    private function collectAll(): array
+    {
+        $items = $this->collectRaw();
+        if (!in_array('customers', PackageCatalogService::installedNames(), true)) {
+            return $items;
+        }
+
+        return $this->container->get(CaseService::class)->arbitrate($items, $this->today);
+    }
+
+    /** @return list<array<string,mixed>> */
+    private function collectRaw(): array
+    {
+        $this->shownTasks = [];
         $customerItems = [];
         $this->customerItems($customerItems);
+        $this->moneyItems($customerItems);
+        $this->requestItems($customerItems);
         if (!in_array('work_orders', PackageCatalogService::installedNames(), true)) {
-            $items = array_merge($customerItems, $forUser !== null ? $this->lateTasks($forUser, []) : []);
-
-            return $forUser === null ? $items : array_values(array_filter($items, static fn (array $i) => $i['user'] === $forUser));
+            return $customerItems;
         }
         $portfolio = $this->rule('portfolio');
         $orders = $this->container->get(WorkOrderRepository::class)->findForBoard(date('Y-m-d', strtotime($this->today . ' -' . max(1, (int) $portfolio['days']) . ' days')));
@@ -573,6 +664,7 @@ final class AssistantService
             $members = array_map(static fn ($m) => (int) $m->userId, $membersByOrder[$id] ?? []);
             $ctx = [
                 'orderId' => $id,
+                'customerId' => $order->customerId !== null ? (int) $order->customerId : null,
                 'context' => trim($order->title . ($order->customerId !== null && isset($customers[(int) $order->customerId]) ? ' · ' . $customers[(int) $order->customerId] : '')),
                 'contextHref' => '/commesse/' . $id,
             ];
@@ -618,12 +710,9 @@ final class AssistantService
             $this->followUpItems($items, $order, $next, $ctx);
         }
 
-        $items = array_merge($items, $customerItems);
-        if ($forUser !== null) {
-            $items = array_merge($items, $this->lateTasks($forUser, $shownTasks));
-        }
+        $this->shownTasks = $shownTasks;
 
-        return $forUser === null ? $items : array_values(array_filter($items, static fn (array $i) => $i['user'] === $forUser));
+        return array_merge($items, $customerItems);
     }
 
     /**
@@ -717,6 +806,217 @@ final class AssistantService
                     ]);
             }
         }
+    }
+
+    /**
+     * I soldi (Rita): pagamenti scaduti con il sollecito pronto (e, se
+     * restano scoperti, anche alla direzione), scadenze vicine dei bonifici,
+     * servizi da rinnovare. A chi segue i pagamenti del cliente: il suo
+     * responsabile se puo' gestire lo scadenzario, altrimenti il primo che puo'.
+     */
+    private function moneyItems(array &$items): void
+    {
+        $installed = PackageCatalogService::installedNames();
+        if (!in_array('installments', $installed, true) || !in_array('customers', $installed, true)) {
+            return;
+        }
+        $late = $this->rule('payment_late');
+        $veryLate = $this->rule('payment_very_late');
+        $soon = $this->rule('payment_soon');
+        $renewal = $this->rule('renewal_soon');
+        $customers = $this->container->get(CustomerRepository::class);
+        $orders = in_array('work_orders', $installed, true) ? $this->container->get(WorkOrderRepository::class) : null;
+        $titles = [];
+
+        if ($late['enabled'] || $veryLate['enabled'] || $soon['enabled']) {
+            $until = date('Y-m-d', strtotime($this->today . ' +' . max(0, (int) $soon['days']) . ' days'));
+            $open = $this->container->get(\App\Repository\InstallmentRepository::class)->findOpenUntil($until);
+            if (in_array('customer_services', $installed, true)) {
+                $ids = array_values(array_unique(array_filter(array_map(static fn ($i) => $i->customerServiceId, $open))));
+                $titles = $ids !== [] ? $this->container->get(\App\Repository\CustomerServiceRepository::class)->titlesByIds($ids) : [];
+            }
+            foreach ($open as $installment) {
+                $customer = $customers->find((int) $installment->customerId);
+                if (!$customer instanceof Customer) {
+                    continue;
+                }
+                $follower = $this->paymentFollower($customer);
+                if ($follower === null) {
+                    continue;
+                }
+                $id = (int) $installment->id;
+                $cid = (int) $customer->id;
+                $name = $customer->displayName();
+                $amount = F::euro((float) $installment->amount);
+                $what = trim((string) ($installment->kind ?: 'pagamento'));
+                $service = $installment->customerServiceId !== null ? ($titles[(int) $installment->customerServiceId] ?? null) : null;
+                $label = $what . ' di ' . $amount . ($service ? " ({$service})" : '');
+                $ctx = ['orderId' => null, 'customerId' => $cid, 'context' => $name, 'contextHref' => '/clienti/' . $cid];
+                $pay = ['label' => 'Incassato', 'action' => '/scadenzario/' . $id . '/incassa', 'variant' => 'secondary', 'icon' => 'check'];
+                $daysLate = F::daysFrom($this->today, (string) $installment->dueDate);
+
+                if ($daysLate <= 0) {
+                    // In scadenza: solo bonifici e simili, non chi paga in automatico.
+                    if (!$soon['enabled'] || (int) $customer->autoPay === 1 || $daysLate < -((int) $soon['days'])) {
+                        continue;
+                    }
+                    $when = $daysLate === 0 ? 'oggi' : 'tra ' . F::plural(-$daysLate, 'giorno', 'giorni');
+                    $items[] = ['when' => 'Scade ' . $when] + $this->item('payment_soon', $follower, "{$name}: {$label} scade {$when}",
+                        'Pagamento con ' . ($installment->paymentMethod ?: 'bonifico') . '. Un promemoria gentile evita il ritardo.',
+                        '/scadenzario/' . $id, 'installments', $id, "payment_soon:{$id}:{$installment->dueDate}", $ctx, [$pay], null,
+                        ['kind' => 'payment_soon', 'what' => "{$label} scade il " . F::shortDate((string) $installment->dueDate)], $soon['autonomy']);
+                    continue;
+                }
+
+                $active = [];
+                if ($orders !== null) {
+                    foreach ($orders->findAll(['customer_id' => $cid]) as $order) {
+                        if ($order->isActive()) {
+                            $active[] = "\u{ab}{$order->title}\u{bb}";
+                        }
+                    }
+                }
+                $reminded = $installment->reminderSentAt !== null ? ' Ultimo sollecito ' . F::relativeDays(substr((string) $installment->reminderSentAt, 0, 10), $this->today) . '.' : ' Non ancora sollecitato.';
+                $work = $active !== [] ? ' ' . (count($active) === 1 ? 'Il progetto ' . $active[0] . ' e\' in corso.' : 'Progetti in corso: ' . implode(', ', $active) . '.') : '';
+                $since = 'scaduto da ' . F::plural($daysLate, 'giorno', 'giorni');
+
+                if ($late['enabled'] && $daysLate >= max(1, (int) $late['days'])) {
+                    // Un episodio a settimana: se resta scoperto, il sollecito si ripropone.
+                    $week = intdiv($daysLate - max(1, (int) $late['days']), 7);
+                    $items[] = ['when' => ucfirst($since)] + $this->item('payment_late', $follower, "{$name} non ha pagato: {$label}",
+                        'Scadeva il ' . F::shortDate((string) $installment->dueDate) . ' (' . ($installment->paymentMethod ?: 'bonifico') . ').' . $reminded . $work,
+                        '/clienti/' . $cid, 'customers', $cid, "payment_late:{$id}:w{$week}", $ctx, [$pay], true,
+                        ['kind' => 'payment', 'what' => "{$label}, scaduto il " . F::shortDate((string) $installment->dueDate)], $late['autonomy']);
+                }
+                if ($veryLate['enabled'] && $daysLate >= (int) $veryLate['days']) {
+                    foreach ($this->usersWith('installments.delete') as $boss) {
+                        if ($boss === $follower) {
+                            continue;
+                        }
+                        $items[] = ['when' => ucfirst($since)] + $this->item('payment_very_late', $boss, "{$name}: {$label} {$since}",
+                            'Lo segue ' . ($this->userNames()[$follower] ?? 'l\'amministrazione') . '.' . $reminded . $work . ($work !== '' ? ' Valuta se fermare il lavoro finche\' non paga.' : ''),
+                            '/clienti/' . $cid, 'customers', $cid, "payment_very_late:{$id}:{$boss}", $ctx, [$pay]);
+                    }
+                }
+            }
+        }
+
+        if ($renewal['enabled'] && in_array('customer_services', $installed, true)) {
+            $until = date('Y-m-d', strtotime($this->today . ' +' . max(1, (int) $renewal['days']) . ' days'));
+            foreach ($this->container->get(\App\Repository\CustomerServiceRepository::class)->findRenewalsUntil($until) as $service) {
+                if ((string) $service->renewalDate < $this->today) {
+                    continue;
+                }
+                $customer = $customers->find((int) $service->customerId);
+                $follower = $customer instanceof Customer ? $this->paymentFollower($customer) : null;
+                if ($follower === null) {
+                    continue;
+                }
+                $sid = (int) $service->id;
+                $name = $customer->displayName();
+                $days = -F::daysFrom($this->today, (string) $service->renewalDate);
+                $notice = (int) ($service->noticeDays ?? 0);
+                $items[] = ['when' => 'Tra ' . F::plural($days, 'giorno', 'giorni')] + $this->item('renewal_soon', $follower, "Si rinnova {$service->title}: {$name}",
+                    'Il ' . F::shortDate((string) $service->renewalDate) . ((int) $service->autoRenew === 1 ? ', da solo' : ', se lo confermate')
+                    . ($notice > 0 ? "; il cliente puo' disdire fino a {$notice} giorni prima" : '') . '. Sentilo ora sui risultati: un cliente contento rinnova.',
+                    '/servizi-clienti/' . $sid, 'customer_services', $sid, "renewal_soon:{$sid}:{$service->renewalDate}",
+                    ['orderId' => null, 'customerId' => (int) $customer->id, 'context' => $name, 'contextHref' => '/clienti/' . $customer->id], [
+                        ['label' => 'Registra il contatto', 'href' => '/clienti/contatti/nuovo?customer_id=' . $customer->id, 'variant' => 'secondary', 'icon' => 'phone'],
+                    ]);
+            }
+        }
+    }
+
+    /**
+     * Le richieste nuove dei clienti, da smistare: a chi segue il cliente,
+     * con cosa ha capito l'assistente (se l'ha letta lui), chi dovrebbe
+     * farla (un clic per assegnarla) e la risposta pronta se c'e'.
+     */
+    private function requestItems(array &$items): void
+    {
+        $installed = PackageCatalogService::installedNames();
+        if (!in_array('client_requests', $installed, true) || !in_array('customers', $installed, true) || !$this->rule('request_new')['enabled']) {
+            return;
+        }
+        $rule = $this->rule('request_new');
+        $customers = $this->container->get(CustomerRepository::class);
+        $service = $this->container->get(\App\ClientRequests\ClientRequestService::class);
+        $actions = $this->container->get(AssistantActionRepository::class);
+        $followUp = $this->container->get(\App\Customers\CustomerFollowUpService::class);
+        $fallback = $this->usersWith('client_requests.edit')[0] ?? null;
+        // La risposta e' una per email: si attacca alla prima richiesta di quell'email.
+        $since = date('Y-m-d', strtotime($this->today . ' -' . max(1, (int) $rule['days']) . ' days'));
+        foreach ($this->container->get(\App\Repository\ClientRequestRepository::class)->findAll(['stage' => 'nuova'], 'received_at, id') as $request) {
+            // Solo le recenti: quelle vecchie mai smistate restano nella pagina Richieste, non riempiono la giornata.
+            if (substr((string) ($request->receivedAt ?? $request->createdAt), 0, 10) < $since) {
+                continue;
+            }
+            $customer = $request->customerId !== null ? $customers->find((int) $request->customerId) : null;
+            if (!$customer instanceof Customer) {
+                continue;
+            }
+            $owner = $followUp->ownerOf($customer) ?? $fallback;
+            if ($owner === null) {
+                continue;
+            }
+            $id = (int) $request->id;
+            $cid = (int) $customer->id;
+            $proposed = $service->proposedAssignee($request);
+            $buttons = [];
+            if ($proposed !== null) {
+                $buttons[] = ['label' => 'Assegna a ' . explode(' ', $this->userNames()[$proposed] ?? '')[0], 'action' => '/richieste/' . $id . '/assegna', 'body' => ['user' => (string) $proposed], 'variant' => 'secondary', 'icon' => 'user'];
+            }
+            $buttons[] = ['label' => 'Apri', 'href' => '/richieste/' . $id, 'variant' => 'ghost'];
+            $ai = trim((string) $request->aiNote) !== '';
+            $received = $request->receivedAt !== null ? substr((string) $request->receivedAt, 0, 10) : null;
+            // Solo una risposta ancora da decidere: mandata o scartata, la richiesta resta (va smistata).
+            $reply = $actions->findByKey('proposal:request_new:' . $id);
+            $hasReply = $reply instanceof AssistantAction && $reply->stage === 'proposta';
+            $items[] = ['ai' => $ai, 'when' => $request->dueDate !== null ? 'Entro ' . F::shortDate((string) $request->dueDate, $this->today) : ($received !== null ? ucfirst(F::relativeDays($received, $this->today)) : null)]
+                + $this->item('request_new', $owner, $customer->displayName() . ' chiede: ' . $request->summary,
+                    ($ai ? trim((string) $request->aiNote) : 'Da smistare: scegli chi la fa.') . ($proposed !== null ? ' La farebbe ' . ($this->userNames()[$proposed] ?? '') . '.' : ''),
+                    '/richieste/' . $id, 'client_requests', $id, 'request_new:' . $id,
+                    ['orderId' => $request->workOrderId !== null ? (int) $request->workOrderId : null, 'customerId' => $cid, 'context' => $customer->displayName(), 'contextHref' => '/clienti/' . $cid],
+                    $buttons, null, $hasReply ? ['kind' => 'request_reply', 'what' => (string) $request->summary] : null, $hasReply ? $rule['autonomy'] : null);
+        }
+    }
+
+    /** Chi segue i pagamenti di un cliente: il responsabile se puo' gestire lo scadenzario, altrimenti il primo che puo'. */
+    private function paymentFollower(Customer $customer): ?int
+    {
+        if ($customer->accountUserId !== null && $this->can((int) $customer->accountUserId, 'installments.edit')) {
+            return (int) $customer->accountUserId;
+        }
+
+        return $this->usersWith('installments.edit')[0] ?? null;
+    }
+
+    /** @var array<int, list<string>> */
+    private array $permissionsOf = [];
+
+    private function can(int $userId, string $permission): bool
+    {
+        if (!isset($this->permissionsOf[$userId])) {
+            $user = $this->container->get(UserRepository::class)->find($userId);
+            $this->permissionsOf[$userId] = $user !== null
+                ? $this->container->get(\App\Repository\PermissionRepository::class)->findEffectiveCodesForUser($userId, (int) $user->profileId)
+                : [];
+        }
+
+        return in_array($permission, $this->permissionsOf[$userId], true);
+    }
+
+    /** @return list<int> gli utenti attivi con quel permesso, in ordine di id */
+    private function usersWith(string $permission): array
+    {
+        $ids = [];
+        foreach ($this->container->get(UserRepository::class)->findAll([], 'id') as $user) {
+            if ($this->can((int) $user->id, $permission)) {
+                $ids[] = (int) $user->id;
+            }
+        }
+
+        return $ids;
     }
 
     /**
@@ -978,7 +1278,9 @@ final class AssistantService
             return;
         }
         $customer = $order->customerId !== null ? $this->container->get(CustomerRepository::class)->find((int) $order->customerId) : null;
-        $items[] = $this->item('portfolio', $who, 'Un\'immagine per il portfolio', $this->container->get(AssistantWriter::class)->portfolioIdea($order, $customer instanceof Customer ? $customer : null),
+        $writer = $this->container->get(AssistantWriter::class);
+        $idea = $writer->portfolioIdea($order, $customer instanceof Customer ? $customer : null);
+        $items[] = ['ai' => $writer->lastWasAi] + $this->item('portfolio', $who, 'Un\'immagine per il portfolio', $idea,
             '/commesse/' . $order->id, 'work_orders', (int) $order->id, 'portfolio:' . $order->id, $ctx);
     }
 

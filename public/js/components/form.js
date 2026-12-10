@@ -348,8 +348,18 @@ function packGrid(grid) {
     let row = [];
     let used = 0;
 
+    // Una tendina, una data o un numero rimasti da soli in una riga non si
+    // allargano a tutta riga (combo al 100% illeggibili): solo i testi.
+    const compact = (node) => Boolean(node.querySelector('select, input[type=date], input[type=datetime-local], input[type=time], input[type=number]'))
+        && !node.querySelector('textarea');
     const flush = () => {
         const extra = 12 - used;
+        if (row.length === 1 && compact(row[0].node) && row[0].span < 12) {
+            row[0].node.style.setProperty('--span', String(row[0].span));
+            row = [];
+            used = 0;
+            return;
+        }
         if (row.length && extra > 0) {
             let given = 0;
             row.forEach((item) => {

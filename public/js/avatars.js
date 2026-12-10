@@ -15,11 +15,12 @@ const FACES = {
     conciliaweb:    { bg: '#e9f0ef', skin: '#e0b08a', hair: '#17304a', style: 'short',  shirt: '#1f5566', glasses: false },
     administration: { bg: '#eeecf3', skin: '#8d5a3b', hair: '#18120f', style: 'afro',   shirt: '#5b5480', glasses: false },
     reporter:       { bg: '#f6f0df', skin: '#f5d3b3', hair: '#c9a23a', style: 'long',   shirt: '#12333f', glasses: true },
-    // Gli agenti dell'assistente (AssistantRules::COLLEAGUES): Nora, Teo, Ada, Leo.
+    // Gli agenti dell'assistente (AssistantRules::COLLEAGUES): Nora, Teo, Ada, Rita, Leo.
     projects:       { bg: '#e9f0ef', skin: '#f2c9a5', hair: '#3b2a20', style: 'bob',    shirt: '#1f5566', glasses: false },
     customers:      { bg: '#eaf1ea', skin: '#c68e63', hair: '#2a2420', style: 'curly',  shirt: '#4f7b5c', glasses: false },
     sales:          { bg: '#eeecf3', skin: '#f5d3b3', hair: '#8a4b2a', style: 'bun',    shirt: '#8b83ad', glasses: true },
     ideas:          { bg: '#f6f0df', skin: '#e0b08a', hair: '#1f1a17', style: 'short',  shirt: '#b99333', glasses: false },
+    money:          { bg: '#f6e6e2', skin: '#f2c9a5', hair: '#5a2e1c', style: 'long',   shirt: '#a4553d', glasses: true },
 };
 
 const FALLBACK = { bg: '#e5e3dd', skin: '#e0b08a', hair: '#3b2a20', style: 'short', shirt: '#12333f', glasses: false };

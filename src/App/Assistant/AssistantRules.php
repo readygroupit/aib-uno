@@ -86,6 +86,11 @@ final class AssistantRules
             'help' => 'Nessun contatto registrato da qualche giorno (per i clienti chiave la meta\'): un saluto, un aggiornamento, una proposta.',
             'days' => 30, 'daysLabel' => 'giorni senza contatti', 'autonomy' => self::AUTONOMY_CONFIRM, 'section' => 'followup', 'notify' => true,
         ],
+        'request_new' => [
+            'label' => 'Richiesta nuova del cliente',
+            'help' => "Un cliente ha chiesto qualcosa (anche per email: l'assistente la legge, la divide se chiede piu' cose, riconosce progetto, scadenza e possibile extra). A chi segue il cliente, con la risposta di presa in carico pronta e chi dovrebbe farla. Le piu' vecchie restano nella pagina Richieste.",
+            'days' => 14, 'daysLabel' => 'giorni dalla richiesta', 'autonomy' => self::AUTONOMY_CONFIRM, 'section' => 'decide', 'notify' => true,
+        ],
         'contact_hot' => [
             'label' => 'Cliente caldo: risentirlo dopo',
             'help' => 'Propone la data "Risentirlo il" per i clienti caldi, e dopo ogni contatto.',
@@ -111,6 +116,26 @@ final class AssistantRules
             'help' => 'Cosa comprano di solito, insieme, i clienti che hanno gli stessi servizi (dal listino e dai servizi venduti). Si ripropone dopo qualche giorno.',
             'days' => 90, 'daysLabel' => 'giorni tra una proposta e l\'altra', 'autonomy' => null, 'section' => 'ideas', 'notify' => false,
         ],
+        'payment_late' => [
+            'label' => 'Pagamento in ritardo',
+            'help' => "Una rata, un acconto o un saldo scaduto e non incassato: a chi segue i pagamenti del cliente, con il sollecito pronto. Se resta scoperto si ripropone ogni settimana.",
+            'days' => 1, 'daysLabel' => 'giorni dopo la scadenza', 'autonomy' => self::AUTONOMY_CONFIRM, 'section' => 'decide', 'notify' => true,
+        ],
+        'payment_very_late' => [
+            'label' => 'Pagamento molto in ritardo',
+            'help' => "Lo stesso pagamento ancora scoperto dopo piu' giorni: lo sa anche la direzione, con i progetti del cliente ancora in corso. Il cliente diventa un caso da guardare (l'avviso arriva da li', una volta sola).",
+            'days' => 15, 'daysLabel' => 'giorni dopo la scadenza', 'autonomy' => null, 'section' => 'decide', 'notify' => false,
+        ],
+        'payment_soon' => [
+            'label' => 'Pagamento in scadenza',
+            'help' => "Qualche giorno prima della scadenza di un bonifico (non per chi paga in automatico): un promemoria gentile al cliente, se vuoi.",
+            'days' => 3, 'daysLabel' => 'giorni prima', 'autonomy' => self::AUTONOMY_NOTICE, 'section' => 'soon', 'notify' => false,
+        ],
+        'renewal_soon' => [
+            'label' => 'Servizio da rinnovare',
+            'help' => "Un servizio ricorrente che si rinnova presto: il momento giusto per sentire il cliente sui risultati, prima della disdetta.",
+            'days' => 30, 'daysLabel' => 'giorni prima', 'autonomy' => null, 'section' => 'soon', 'notify' => true,
+        ],
         'portfolio' => [
             'label' => 'Portfolio',
             'help' => 'Un progetto appena consegnato: proposta di un\'immagine per il portfolio nello stile del cliente.',
@@ -129,10 +154,15 @@ final class AssistantRules
             'rules' => ['approval_waiting', 'step_ready', 'milestone_to_set', 'role_missing', 'milestone_soon', 'work_missing', 'client_no_answer', 'project_stale', 'task_late']],
         'customers' => ['name' => 'Teo', 'role' => 'tiene vivi i clienti', 'color' => '#4f7b5c', 'more' => 'Tutti i clienti da seguire',
             'ask' => 'chi non sento da piu\' di un mese?', 'notices' => ['mention'],
-            'rules' => ['contact_due', 'customer_silent', 'contact_hot', 'contact_warm', 'contact_cold']],
+            'rules' => ['request_new', 'contact_due', 'customer_silent', 'contact_hot', 'contact_warm', 'contact_cold']],
         'sales' => ['name' => 'Ada', 'role' => 'preventivi e contatti', 'color' => '#8b83ad', 'more' => 'Tutte le trattative',
             'ask' => 'quanti preventivi sono fermi?', 'notices' => [],
             'rules' => ['new_contact', 'quote_no_answer']],
+        'money' => ['name' => 'Rita', 'role' => 'tiene d\'occhio gli incassi', 'color' => '#a4553d', 'more' => 'Tutti gli incassi',
+            'ask' => 'chi deve ancora pagare?', 'notices' => [],
+            'rules' => ['payment_late', 'payment_very_late', 'payment_soon', 'renewal_soon'],
+            // Solo per chi vede i soldi (amministrazione, direzione): una grafica non la vede.
+            'permission' => 'installments.view'],
         'ideas' => ['name' => 'Leo', 'role' => 'periodi forti e idee', 'color' => '#b99333', 'more' => 'Tutte le idee',
             'ask' => 'per quali clienti conta San Valentino?', 'notices' => [],
             'rules' => ['seasonal', 'service_idea', 'portfolio']],
@@ -141,8 +171,9 @@ final class AssistantRules
     /** Quanto preme una regola: decide l'ordine dentro un collega e il colore dell'etichetta. */
     public const URGENCY = [
         'approval_waiting' => 'oggi', 'step_ready' => 'oggi', 'milestone_to_set' => 'oggi', 'role_missing' => 'oggi',
-        'task_late' => 'oggi', 'contact_due' => 'oggi', 'new_contact' => 'oggi',
+        'task_late' => 'oggi', 'contact_due' => 'oggi', 'new_contact' => 'oggi', 'request_new' => 'oggi',
         'milestone_soon' => 'presto', 'work_missing' => 'presto', 'quote_no_answer' => 'presto', 'client_no_answer' => 'presto',
+        'payment_late' => 'oggi', 'payment_very_late' => 'oggi', 'payment_soon' => 'presto', 'renewal_soon' => 'importante',
         'customer_silent' => 'importante', 'project_stale' => 'importante',
         'seasonal' => 'idea', 'service_idea' => 'idea', 'portfolio' => 'idea',
     ];

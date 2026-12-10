@@ -216,6 +216,10 @@ function renderSteps(data) {
             : data.steps.length
             ? el('div', { className: 'wk-steps' }, data.process ? data.process.steps.map(processStep) : data.steps.map((s) => taskRow(s, { showContext: false })))
             : el('p', { className: 'acc-empty' }, ['Nessuna fase. ', el('a', { href: data.addStepHref }, ['Aggiungi la prima'])]),
+        // Tutte fatte e nascoste: lo si dice, invece di una scheda vuota.
+        all.length && doneCount === all.length
+            ? el('p', { className: 'acc-empty wo-all-done' }, [icon('check'), ' Tutte le fasi sono fatte. Spegni \u00abNascondi le fatte\u00bb per rivederle.'])
+            : null,
     ]);
     return section;
 }

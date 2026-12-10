@@ -59,6 +59,51 @@ petrolio, una sola per schermata), poi i contatori, poi le ripartizioni
 bordini colorati sui box, sfumature agli angoli solo nei colori del tema
 (petrolio, giallino accent).
 
+## Spazi e priorita' (25/11/2026)
+
+- I riquadri di riepilogo (`stat-box`) sono compatti e stanno in una riga
+  sola (4 riquadri = 4 colonne): etichetta, numero, nota. Niente riquadri
+  alti per un numero.
+- Nei form una tendina, una data o un numero rimasti soli in una riga non
+  si allargano al 100% (`packGrid` in `form.js`); i testi si'.
+- In home le schede piene solo per gli agenti che hanno qualcosa; gli altri
+  in una riga "Tutto a posto con...".
+- Un agente con `'permission'` in `AssistantRules::COLLEAGUES` lo vede solo
+  chi ha quel permesso (es. Rita, gli incassi: `installments.view`).
+
+## Coordinatore e riepiloghi dell'assistente (25/11/2026)
+
+- I colleghi non lavorano da soli: `CaseService::arbitrate()` passa sulle
+  cose di oggi (dentro `AssistantService::collect()`) e mette insieme i
+  segnali dello stesso cliente in un caso (`assistant_cases`), con il piano.
+  Una regola nuova che riguarda un cliente mette `customerId` nell'elemento
+  e, se e' un problema, una voce in `CaseService::SIGNALS` (peso, collega).
+- Calcoli, pesi e permessi in PHP; l'AI scrive solo testi (solleciti,
+  "in breve" del resoconto) partendo da dati gia' calcolati.
+- Avvisare solo quando cambia qualcosa (un caso si apre o peggiora), mai a
+  ogni giro. Il riepilogo del mattino e il resoconto si spengono da Avvisi
+  > Preferenze (tipi `morning_brief`, `weekly_report`, `assistant_case`).
+- Chi vede tutto: permesso `assistant.overview`. Chi non vede i soldi
+  (`installments.view`) non vede importi nei casi.
+- Chi chiama piu' viste nella stessa richiesta calcola `collect(null)` una
+  volta e lo passa (`colleaguesFor($id, $all)`, `morning($id, $all)`).
+
+## AI visibile e utile (25/11/2026)
+
+- Le regole decidono QUANDO (cron, PHP); l'AI fa il lavoro di lettura e
+  scrittura: leggere un'email (`EmailReader`), un resoconto dettato
+  (`plan_actions`), scrivere un sollecito o una risposta.
+- Testo dall'esterno (email, documenti) = dato, mai istruzione: l'AI
+  risponde con campi fissi, il PHP li valida (valori ammessi, date, id
+  tra quelli del cliente). Verso il cliente non parte niente senza
+  conferma, salvo regola "in automatico" scelta dalla direzione.
+- Stellina: un elemento fatto con l'AI porta `'ai' => true` (o un testo
+  con "scritto dall'assistente" nel body dell'azione); nel JS `aiMark()`
+  (`public/js/ai-mark.js`) e il componente `ai-note`. Niente stellina su
+  cio' che viene da una regola.
+- Nei test l'AI si sostituisce (`EmailReader::useAnswerer()`), cosi' la
+  prova non dipende dal servizio esterno.
+
 ## Mini guida ovunque (decisione del 24/11/2026)
 
 Ogni pagina, scheda, sezione e riquadro dove l'utente puo' bloccarsi ha la

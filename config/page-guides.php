@@ -16,19 +16,43 @@ return [
     'pages' => [
         'index' => [
             'title' => 'La home',
-            'text' => "Al centro la ricerca: scrivi cosa vuoi fare o trovare, anche a parole tue (es. \"progetti in ritardo\", \"nuovo cliente Rossi\"). Sotto, i tuoi colleghi digitali con le cose piu' urgenti per te.",
+            'text' => "Al centro la ricerca: scrivi cosa vuoi fare o trovare, anche a parole tue (es. \"progetti in ritardo\", \"nuovo cliente Rossi\"). Sotto, il tuo giorno in breve e i tuoi colleghi digitali con le cose piu' urgenti per te.",
             'steps' => [
-                'Nora segue i progetti, Teo i clienti, Ada preventivi e contatti, Leo i periodi forti e le idee.',
+                "Il tuo giorno: cosa decidere e fare oggi; per la direzione anche i soldi da incassare e le decisioni.",
+                "Clienti da guardare: quando su un cliente si sommano piu' cose (un pagamento in ritardo, un progetto fermo, l'umore), un piano solo con l'ordine giusto.",
+                'Nora segue i progetti, Teo i clienti, Ada preventivi e contatti, Rita gli incassi, Leo i periodi forti e le idee.',
                 'Ogni scheda dice a chi tocca; un clic porta dove si fa.',
                 '"Tutti i tuoi agenti" apre la pagina completa, con quello che hanno fatto per te.',
             ],
-            'tip' => 'Le cose arrivano da sole: l\'assistente controlla ogni ora fasi, date, clienti da risentire.',
+            'tip' => "Le cose arrivano da sole: le regole controllano ogni ora fasi, date, pagamenti, clienti da risentire. La stellina AI segna quello che l'assistente ha scritto o letto con l'AI (un sollecito sul cliente, un'email letta). Per raccontare una telefonata tocca il microfono e parla: \"ho sentito Rossi, vuole rifare il sito...\".",
+        ],
+        'assistant-cases' => [
+            'title' => 'Clienti da guardare',
+            'text' => "Un cliente diventa \"da guardare\" quando piu' segnali dei colleghi si sommano: Rita vede un pagamento in ritardo, Nora un progetto fermo o un cliente che non risponde, Teo un cliente scontento o che non sentite da tempo. Da soli sono avvisi; insieme serve un piano.",
+            'steps' => [
+                "In alto i segnali, con il collega che li ha visti: passa sopra per il dettaglio.",
+                "Il piano dice in che ordine muoversi: per esempio prima la telefonata, poi il sollecito; niente proposte nuove finche' il cliente non sta bene.",
+                "Con un cliente scontento il sollecito non parte da solo, anche se la regola e' in automatico: lo rileggi tu.",
+                "La storia dice quando il caso si e' aperto e cosa e' cambiato. Si chiude da solo quando i problemi spariscono.",
+            ],
+            'tip' => "Chi ha il quadro dell'agenzia vede tutti i clienti; gli altri solo quelli che seguono. Avvisi solo quando un caso si apre o peggiora, non a ogni giro.",
+        ],
+        'assistant-weekly' => [
+            'title' => 'Il resoconto della settimana',
+            'text' => "La settimana passata in una pagina: soldi, clienti da guardare, progetti, preventivi e cosa ha fatto l'assistente. Il lunedi' mattina arriva anche per email.",
+            'steps' => [
+                "\"In breve\" e' scritto dall'assistente partendo solo da questi numeri.",
+                "Ogni riquadro porta alla pagina dove si lavora (scadenzario, progetti, preventivi).",
+                "Con le frecce in alto vedi le settimane prima.",
+            ],
+            'tip' => "I numeri di adesso (scaduto, clienti da guardare) sono di oggi; quelli della settimana (incassato, consegnati, inviati) del periodo indicato.",
         ],
         'assistant' => [
             'title' => 'I tuoi agenti',
-            'text' => "Ogni agente segue una parte del lavoro e ti dice cosa fare, prima che tu lo chieda. Sceglilo in alto: ti saluta con la cosa piu' urgente, poi le sue cose divise per urgenza.",
+            'text' => "Ogni agente segue una parte del lavoro e ti dice cosa fare, prima che tu lo chieda. Entrando vedi \"Tutto\": tutte le tue cose, dalla piu' urgente, ognuna con l'agente che te la segnala. Scegli un agente in alto (o tocca il suo nome su una cosa) per vedere solo le sue.",
             'steps' => [
-                '"Cosa ho fatto per te": avvisi mandati e messaggi preparati.',
+                '"Cosa ho fatto per te" (o "abbiamo fatto", in Tutto): avvisi mandati e messaggi preparati.',
+                "La stellina AI: quella cosa l'ha scritta o letta l'assistente con l'AI. Senza stellina viene da una regola (una data passata, un pagamento scaduto).",
                 '"Come lavoro": le regole che segue (chi ha il permesso le cambia con "Cambia").',
                 'Alcune cose hanno il messaggio gia\' pronto: "Rileggi e manda".',
             ],
@@ -129,7 +153,11 @@ return [
         'client_requests' => [
             'title' => 'Richieste dei clienti',
             'text' => "Le richieste arrivate (email, telefono, WhatsApp): da prendere in carico, in lavorazione, fatte.",
-            'steps' => ['"Prendo io" la assegna a te.', 'Una richiesta extra si fattura a parte.', 'Le email possono arrivare qui da sole.'],
+            'steps' => [
+                '"Prendo io" la assegna a te.',
+                'Una richiesta extra si fattura a parte.',
+                "Le email dei clienti arrivano qui da sole e l'assistente le legge (stellina AI): divide le cose chieste, propone priorita', scadenza e progetto, dice se sembra un extra e prepara la risposta. Un semplice \"grazie\" non diventa una richiesta: finisce nel registro dei contatti, con l'umore.",
+            ],
         ],
         'editorial_posts' => [
             'title' => 'Piano editoriale',
@@ -308,7 +336,7 @@ return [
             'Chi e quando' => "Quando e da chi e' arrivata. Chi menzioni riceve un avviso.",
         ],
         'client_requests' => [
-            'La richiesta' => "Cosa chiede il cliente, con le sue parole.",
+            'La richiesta' => "Cosa chiede il cliente, con le sue parole, e il progetto a cui si riferisce (dalle email lo riconosce l'assistente).",
             'Chi e quando' => "Chi se ne occupa, entro quando e quanto ci vuole a occhio.",
             'Da dove' => "Il canale (email, WhatsApp, telefono) e chi l'ha ricevuta.",
             'Extra' => "Se non e' compresa nel contratto: segnala l'importo, cosi' finisce in fattura.",

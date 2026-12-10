@@ -32,6 +32,6 @@ final class ImportEmailRequestsHandler implements JobHandlerInterface
             return ['status' => 'failed', 'result' => $e->getMessage()];
         }
 
-        return ['status' => 'success', 'result' => "Richieste nuove: {$outcome['created']}, risposte: {$outcome['replies']}, saltate: {$outcome['skipped']}"];
+        return ['status' => 'success', 'result' => "Richieste nuove: {$outcome['created']}, messaggi senza richieste: {$outcome['messages']}, risposte: {$outcome['replies']}, saltate: {$outcome['skipped']}"];
     }
 }

@@ -33,7 +33,12 @@ final class PlanActionsTool implements PromptToolInterface, PromptConversational
             . "(scritti come @nome.cognome o per nome), mettere qualcuno nella squadra del cliente, creare attivita'. Scrivi TUTTI i passi: "
             . "l'operatore vede il piano e lo conferma prima che si faccia qualcosa. Esempio: \"sono stato con @alessio da Della Rocca, gli e' "
             . "piaciuta l'idea del bollino, mettila nella roadmap condivisa e coinvolgi @valentina\" = log_contact (incontro, people alessio) + "
-            . "add_note (idea, roadmap true, roadmap_status 'piaciuta al cliente', share_with_team true, people valentina). Non usarlo per cercare o mostrare dati.";
+            . "add_note (idea, roadmap true, roadmap_status 'piaciuta al cliente', share_with_team true, people valentina). "
+            . "Anche per il RESOCONTO di una telefonata o di un incontro (spesso dettato a voce): registra il contatto con l'umore del cliente e quando risentirlo, "
+            . "e per ogni cosa detta il passo giusto. Esempio: \"ho sentito Rossi, vuole rifare il sito entro febbraio, budget circa 2000, risentiamoci martedi', "
+            . "non e' contento dei social, e mi ha chiesto di cambiare il numero sul volantino\" = log_contact (telefono, mood scontento, next_step 'sentirlo per il sito', next_date martedi') "
+            . "+ create_opportunity (title 'Rifacimento sito', budget '2000 euro', deadline fine febbraio) + add_note (preferenza/nota: non contento dei social) "
+            . "+ create_request (title 'Cambiare il numero sul volantino', request_kind modifica). Non usarlo per cercare o mostrare dati.";
     }
 
     public function inputSchema(): array
@@ -47,7 +52,7 @@ final class PlanActionsTool implements PromptToolInterface, PromptConversational
                     'items' => [
                         'type' => 'object',
                         'properties' => [
-                            'action' => ['type' => 'string', 'enum' => ActionPlanService::ACTIONS, 'description' => "add_note: idea/decisione/preferenza/nota nel diario del cliente (roadmap se e' un'idea da portare avanti). log_contact: un incontro, una call, un messaggio con il cliente. notify: avvisare colleghi. add_to_team: mettere colleghi nella squadra del cliente. create_task: un'attivita' da fare."],
+                            'action' => ['type' => 'string', 'enum' => ActionPlanService::ACTIONS, 'description' => "add_note: idea/decisione/preferenza/nota nel diario del cliente (roadmap se e' un'idea da portare avanti). log_contact: un incontro, una call, un messaggio con il cliente. notify: avvisare colleghi. add_to_team: mettere colleghi nella squadra del cliente. create_task: un'attivita' da fare. create_opportunity: il cliente vuole un lavoro nuovo (diventa un contatto da seguire). create_request: il cliente chiede una modifica o una cosa su un lavoro in corso."],
                             'customer' => ['type' => 'string', 'description' => 'Nome del cliente come detto (es. "della rocca").'],
                             'project' => ['type' => 'string', 'description' => 'Titolo del progetto se nominato; vuoto = il progetto aperto del cliente, se ce n\'e\' uno.'],
                             'title' => ['type' => 'string', 'description' => "Titolo breve (es. 'Il bollino'). Per create_task cosa fare."],
@@ -64,6 +69,11 @@ final class PlanActionsTool implements PromptToolInterface, PromptConversational
                             'next_date' => ['type' => 'string', 'description' => 'YYYY-MM-DD'],
                             'role' => ['type' => 'string', 'enum' => ['referente', 'social', 'grafica', 'video', 'sviluppo', 'adv', 'strategia', 'altro']],
                             'message' => ['type' => 'string', 'description' => 'Per notify: cosa dire ai colleghi.'],
+                            'budget' => ['type' => 'string', 'description' => "Per create_opportunity: il budget detto dal cliente (es. '2000 euro')."],
+                            'deadline' => ['type' => 'string', 'description' => 'YYYY-MM-DD: per create_opportunity e create_request, entro quando lo vuole il cliente.'],
+                            'request_kind' => ['type' => 'string', 'enum' => \App\ClientRequests\EmailReader::KINDS],
+                            'priority' => ['type' => 'string', 'enum' => \App\ClientRequests\EmailReader::priorities()],
+                            'possible_extra' => ['type' => 'boolean', 'description' => "Per create_request: se sembra fuori da cio' che e' compreso."],
                         ],
                         'required' => ['action'],
                     ],

@@ -22,6 +22,8 @@ use App\Service\AiService;
 final class AssistantWriter
 {
     private Container $container;
+    /** L'ultimo testo e' dell'AI (true) o di riserva (false): per la stellina. */
+    public bool $lastWasAi = false;
 
     public function __construct(Container $container)
     {
@@ -54,6 +56,16 @@ final class AssistantWriter
                 'body' => "Buongiorno,\n\nsi avvicina " . mb_strtolower(trim(explode(':', $what)[0])) . " e ci piacerebbe aiutarvi a viverlo al meglio: "
                     . "abbiamo qualche idea da proporvi. Vi va di sentirci questa settimana per prepararlo insieme?\n\nUn saluto,\n{$signature}",
             ],
+            // $what: "l'acconto di 112,50 euro (Brand identity), scaduto il 24/11/2026"
+            'payment' => [
+                'subject' => 'Promemoria pagamento',
+                'body' => "Buongiorno,\n\nvi scrivo per ricordarvi {$what}. Se avete gia' provveduto, ignorate pure questo messaggio e grazie; "
+                    . "altrimenti vi chiediamo la cortesia di saldarlo appena possibile.\n\nPer qualsiasi cosa siamo a disposizione.\n\nUn saluto,\n{$signature}",
+            ],
+            'payment_soon' => [
+                'subject' => 'Promemoria scadenza',
+                'body' => "Buongiorno,\n\nun piccolo promemoria: {$what}. Se e' gia' tutto a posto, grazie e non serve rispondere.\n\nUn saluto,\n{$signature}",
+            ],
             default => [
                 'subject' => "{$project}: ci serve un vostro riscontro",
                 'body' => "Buongiorno,\n\nper andare avanti con {$project} ci serve un vostro riscontro su: {$what}. "
@@ -64,6 +76,8 @@ final class AssistantWriter
             'quote' => "Scopo: risentire il cliente sul preventivo inviato e non ancora accettato per il progetto \"{$project}\".",
             'followup' => 'Scopo: farsi risentire con un cliente che non sentiamo da un po\'' . ($what !== '' ? " (promemoria interno di chi lo segue, da non citare alla lettera: {$what})" : '') . '. Niente vendita aggressiva: interesse vero, magari uno spunto utile per la sua attivita\'.',
             'seasonal' => "Scopo: proporre al cliente di preparare insieme un periodo importante per la sua attivita' ({$what}), con un accenno concreto a cosa si potrebbe fare per lui, e chiedere una telefonata.",
+            'payment' => "Scopo: sollecitare con garbo un pagamento scaduto ({$what}). Cortese ma chiaro, nessun rimprovero; dire di ignorare il messaggio se ha gia' pagato.",
+            'payment_soon' => "Scopo: un promemoria gentile prima di una scadenza di pagamento ({$what}). Breve, nessuna pressione.",
             default => "Scopo: sollecitare con garbo il cliente, il progetto \"{$project}\" aspetta da lui: {$what}.",
         };
 
@@ -100,6 +114,7 @@ final class AssistantWriter
         if ($customer !== null && in_array('editorial', PackageCatalogService::installedNames(), true)) {
             $tone = $this->container->get(EditorialStrategyRepository::class)->findByCustomer((int) $customer->id)?->tone;
         }
+        $this->lastWasAi = false;
         $fallback = "Prepara un'immagine per il portfolio con il lavoro approvato di {$order->title}: il risultato finale in primo piano, "
             . 'una o due applicazioni reali (es. biglietto, insegna, post) e due righe su cosa abbiamo fatto'
             . ($tone !== null && trim($tone) !== '' ? ", con il tono del cliente: {$tone}." : ', nello stile del cliente.');
@@ -117,6 +132,8 @@ final class AssistantWriter
                 500
             );
             if (trim((string) ($answer['idea'] ?? '')) !== '') {
+                $this->lastWasAi = true;
+
                 return trim((string) $answer['idea']);
             }
         } catch (\Throwable) {

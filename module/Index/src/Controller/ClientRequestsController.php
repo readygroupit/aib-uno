@@ -76,7 +76,7 @@ final class ClientRequestsController extends AbstractEntityController
     protected function requiredPermissionForAction(string $action): ?string
     {
         return match ($action) {
-            'take', 'complete' => 'client_requests.edit',
+            'take', 'complete', 'assign' => 'client_requests.edit',
             'bill' => 'installments.create',
             default => parent::requiredPermissionForAction($action),
         };
@@ -109,6 +109,20 @@ final class ClientRequestsController extends AbstractEntityController
     {
         $this->container->get(ClientRequestService::class)->assign((int) $this->param('id'), (int) $this->container->get(AuthService::class)->currentUserId());
         $this->json(['ok' => true, 'message' => 'Presa in carico: e\' tra le tue attivita\'.']);
+    }
+
+    /** "Assegna a ..." dall'assistente: la persona proposta (o un'altra) la trova tra le sue attivita'. */
+    public function assignAction(): void
+    {
+        $userId = (int) $this->request->get('user', 0);
+        $user = $userId > 0 ? $this->container->get(UserRepository::class)->find($userId) : null;
+        if ($user === null) {
+            $this->json(['ok' => false, 'message' => 'Collega non trovato.'], 422);
+
+            return;
+        }
+        $this->container->get(ClientRequestService::class)->assign((int) $this->param('id'), $userId);
+        $this->json(['ok' => true, 'message' => 'Assegnata a ' . trim("{$user->firstName} {$user->lastName}") . ": e' tra le sue attivita'."]);
     }
 
     public function completeAction(): void

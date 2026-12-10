@@ -82,6 +82,9 @@ final class ClientRequestOverviewService
             'customer' => $names[(int) $r->customerId] ?? '',
             'customerHref' => '/clienti/' . $r->customerId,
             'summary' => (string) $r->summary,
+            // Letta dall'assistente (email): la stellina e cosa ha capito.
+            'ai' => trim((string) $r->aiNote) !== '',
+            'aiNote' => trim((string) $r->aiNote) !== '' ? (string) $r->aiNote : null,
             'meta' => implode(' · ', array_filter([
                 $r->channel,
                 $r->receivedAt !== null ? F::shortDate(substr($r->receivedAt, 0, 10), $this->today) : null,

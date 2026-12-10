@@ -846,10 +846,14 @@
 }
 
 /* Progetto: titoli dei riquadri con contatore e guida. */
+/* Titolo lungo: va a capo come un testo, la "i" resta attaccata all'ultima parola. */
 .wo-title {
-    display: flex;
-    align-items: center;
-    gap: 6px;
+    display: block;
+}
+
+.wo-title .guide-button {
+    vertical-align: middle;
+    margin-left: 6px;
 }
 
 @media (max-width: 720px) {
@@ -1064,6 +1068,14 @@
 
 .wo-hide-done .wk-task--done {
     display: none;
+}
+
+.wo-all-done {
+    display: none;
+}
+
+.wo-hide-done .wo-all-done {
+    display: block;
 }
 
 /* Nascoste le fatte: i gruppi tutti fatti non si vedono affatto. */

@@ -70,6 +70,8 @@ if (in_array('documents', $installed, true) && in_array('connectors', $installed
 if (in_array('assistant', $installed, true)) {
     $registry->register('run_assistant', \App\Job\Handler\RunAssistantHandler::class);
     $scheduledJobs->ensureRecurring('run_assistant', 60);
+    $registry->register('send_briefings', \App\Job\Handler\SendBriefingsHandler::class);
+    $scheduledJobs->ensureRecurring('send_briefings', 30);
 }
 
 // registrare qui gli altri handler reali del progetto, es.:

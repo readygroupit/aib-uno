@@ -25,6 +25,13 @@ use App\Repository\UserRepository;
  *
  * Non assegna e non crea attivita': chi smista legge e decide, come per le
  * richieste al telefono.
+ *
+ * Con l'AI (EmailReader) l'email si legge prima: un semplice "grazie" non
+ * diventa una richiesta ma un contatto nel registro (con l'umore); una
+ * email con piu' cose diventa una richiesta per ciascuna, con tipo,
+ * priorita', scadenza, progetto e l'eventuale extra spiegati in ai_note;
+ * la risposta di presa in carico e' pronta da rileggere per chi segue il
+ * cliente (assistant_actions, regola request_new).
  */
 final class EmailRequestImporter
 {
@@ -49,12 +56,12 @@ final class EmailRequestImporter
         return $this->gmail()?->isConnected() ?? false;
     }
 
-    /** @return array{created:int, replies:int, skipped:int} */
+    /** @return array{created:int, replies:int, skipped:int, messages:int} */
     public function import(int $limit = 50): array
     {
         $gmail = $this->gmail();
         if ($gmail === null || !$gmail->isConnected()) {
-            return ['created' => 0, 'replies' => 0, 'skipped' => 0];
+            return ['created' => 0, 'replies' => 0, 'skipped' => 0, 'messages' => 0];
         }
         $messages = $gmail->newMessages($limit);
         [$outcome, $threads] = $this->importMessages($messages, $gmail->knownThreads(), $gmail->mailbox());
@@ -72,8 +79,9 @@ final class EmailRequestImporter
      */
     public function importMessages(array $messages, array $knownThreads, ?string $mailbox): array
     {
-        $outcome = ['created' => 0, 'replies' => 0, 'skipped' => 0];
+        $outcome = ['created' => 0, 'replies' => 0, 'skipped' => 0, 'messages' => 0];
         $threads = [];
+        $reader = $this->container->get(EmailReader::class);
         if ($messages === []) {
             return [$outcome, $threads];
         }
@@ -98,6 +106,18 @@ final class EmailRequestImporter
             $subject = $message['subject'] !== '' ? $message['subject'] : self::firstLine($message['text']);
             $sender = $message['fromName'] !== '' ? "{$message['fromName']} <{$from}>" : $from;
             $text = mb_strlen($message['text']) > self::MAX_DETAILS ? mb_substr($message['text'], 0, self::MAX_DETAILS) . '...' : $message['text'];
+            $details = "Email da {$sender}" . ($message['subject'] !== '' ? "\nOggetto: {$message['subject']}" : '') . "\n\n{$text}\n\nApri in Gmail: {$message['link']}";
+            $reading = $reader->read($customerId, $sender, $message['subject'], $message['text'], substr($message['date'], 0, 10) ?: date('Y-m-d'));
+            if ($reading !== null) {
+                $ids = $this->fromReading($reading, $customerId, $from, $message, $details);
+                if ($ids === []) {
+                    $outcome['messages']++;
+                    continue;
+                }
+                $threads[$thread] = $ids[0];
+                $outcome['created'] += count($ids);
+                continue;
+            }
             $id = $requests->insert([
                 'customer_id' => $customerId,
                 'summary' => mb_substr($subject !== '' ? $subject : 'Email da ' . $from, 0, 255),
@@ -111,6 +131,106 @@ final class EmailRequestImporter
         }
 
         return [$outcome, $threads];
+    }
+
+    /**
+     * L'email letta dall'AI: il contatto nel registro, una richiesta per ogni
+     * cosa chiesta, la risposta pronta da rileggere.
+     *
+     * @return list<int> le richieste create (vuoto: era solo un messaggio)
+     */
+    private function fromReading(array $reading, int $customerId, string $from, array $message, string $details): array
+    {
+        $installed = \App\Package\PackageCatalogService::installedNames();
+        $customer = $this->container->get(CustomerRepository::class)->find($customerId);
+        $owner = $customer instanceof Customer ? $this->container->get(\App\Customers\CustomerFollowUpService::class)->ownerOf($customer) : null;
+        $owner ??= $this->firstUserWith('client_requests.edit');
+        $date = substr($message['date'], 0, 10) ?: date('Y-m-d');
+
+        // Ogni email e' un contatto: Teo sa che il cliente si e' fatto sentire, e com'era.
+        if (in_array('client_health', $installed, true) && $owner !== null) {
+            $this->container->get(\App\Repository\CustomerTouchpointRepository::class)->insert([
+                'customer_id' => $customerId,
+                'contact_date' => $date,
+                'channel' => 'email',
+                'user_id' => $owner,
+                'mood' => $reading['mood'],
+                'summary' => mb_substr('Email: ' . ($reading['contact'] !== '' ? $reading['contact'] : ($message['subject'] ?: 'senza oggetto')) . " (letta dall'assistente)", 0, 1000),
+            ]);
+        }
+        if (!$reading['isRequest']) {
+            return [];
+        }
+
+        $requests = $this->container->get(ClientRequestRepository::class);
+        $ids = [];
+        $count = count($reading['requests']);
+        foreach ($reading['requests'] as $i => $r) {
+            $note = array_filter([
+                $count > 1 ? 'Una delle ' . $count . " cose chieste nella stessa email." : null,
+                $r['dueDate'] !== null ? 'Entro il ' . date('d/m/Y', strtotime($r['dueDate'])) . '.' : null,
+                $r['why'] !== '' ? 'Priorita\' ' . $r['priority'] . ': ' . rtrim($r['why'], '.') . '.' : null,
+                $r['project'] !== null ? "Riguarda il progetto \u{ab}{$r['project']}\u{bb}." : null,
+                $r['possibleExtra'] ? 'Forse e\' un extra' . ($r['extraReason'] !== '' ? ': ' . rtrim($r['extraReason'], '.') : '') . '. Decidi tu.' : null,
+                $reading['mood'] !== 'neutro' ? 'Il cliente sembra ' . $reading['mood'] . '.' : null,
+            ]);
+            $ids[] = $requests->insert([
+                'customer_id' => $customerId,
+                'work_order_id' => $r['workOrderId'],
+                'summary' => $r['summary'],
+                'details' => $details,
+                'kind' => $r['kind'],
+                'priority' => $r['priority'],
+                'due_date' => $r['dueDate'],
+                'channel' => 'email',
+                'received_at' => $message['date'],
+                'stage' => 'nuova',
+                'ai_note' => implode(' ', $note),
+            ]);
+        }
+
+        // La risposta di presa in carico, una per email, da rileggere (mai mandata da qui).
+        if ($reading['reply'] !== null && $owner !== null && in_array('assistant', $installed, true)) {
+            $this->container->get(\App\Repository\AssistantActionRepository::class)->insert([
+                'rule_code' => 'request_new',
+                'user_id' => $owner,
+                'entity_type' => 'customers',
+                'entity_id' => $customerId,
+                'dedupe_key' => 'proposal:request_new:' . $ids[0],
+                'title' => mb_substr('Risposta a ' . ($customer?->displayName() ?? $from) . ': ' . ($message['subject'] ?: $reading['requests'][0]['summary']), 0, 200),
+                'body' => "Risposta scritta dall'assistente leggendo l'email.",
+                'email_to' => $from,
+                'email_subject' => $reading['reply']['subject'] !== '' ? $reading['reply']['subject'] : 'Re: ' . $message['subject'],
+                'email_body' => $reading['reply']['body'],
+                'stage' => 'proposta',
+            ]);
+        }
+
+        if ($owner !== null) {
+            $this->container->get(\App\Notifications\NotificationService::class)->notify(
+                $owner,
+                \App\Notifications\NotificationTypes::ASSISTANT,
+                ($customer?->displayName() ?? $from) . ' ha scritto: ' . ($count === 1 ? $reading['requests'][0]['summary'] : "{$count} richieste"),
+                "Letta dall'assistente" . ($reading['reply'] !== null ? ': la risposta e\' pronta da rileggere.' : '.'),
+                '/assistente',
+                'client_requests',
+                $ids[0]
+            );
+        }
+
+        return $ids;
+    }
+
+    private function firstUserWith(string $permission): ?int
+    {
+        $permissions = $this->container->get(\App\Repository\PermissionRepository::class);
+        foreach ($this->container->get(UserRepository::class)->findAll([], 'id') as $user) {
+            if (in_array($permission, $permissions->findEffectiveCodesForUser((int) $user->id, (int) $user->profileId), true)) {
+                return (int) $user->id;
+            }
+        }
+
+        return null;
     }
 
     /** Prima l'indirizzo esatto (cliente o referente), poi il dominio aziendale se e' di un solo cliente. */

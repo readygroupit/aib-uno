@@ -70,12 +70,14 @@ return [
                     'label' => 'Telefono',
                     'defaultRequired' => true,
                     'format' => 'phone',
+                    'width' => 'quarter',
                 ],
                 'mobile_phone' => [
                     'sql' => 'VARCHAR(30)',
                     'label' => 'Cellulare',
                     'defaultRequired' => true,
                     'format' => 'phone',
+                    'width' => 'quarter',
                 ],
                 'website' => [
                     'sql' => 'VARCHAR(190)',

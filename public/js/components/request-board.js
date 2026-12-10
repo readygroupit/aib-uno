@@ -3,6 +3,7 @@ import { el } from '../dom.js';
 import { icon } from '../icons.js';
 import { badge, shortList } from '../accounts-ui.js';
 import { actionsRow } from '../work-ui.js';
+import { aiMark } from '../ai-mark.js';
 
 // Richieste dei clienti: prima quelle da smistare, poi quelle in corso,
 // poi gli extra fatti da mettere in conto. Ogni riga ha il suo passo.
@@ -13,6 +14,7 @@ function requestRow(r) {
             el('a', { className: 'acc-due__customer', href: r.customerHref }, [r.customer]),
             el('a', { className: 'acc-due__desc', href: r.href }, [r.summary]),
             el('span', { className: 'acc-due__meta' }, [r.meta]),
+            r.aiNote ? el('span', { className: 'acc-due__ai' }, [aiMark("Letta dall'assistente con l'AI"), ' ', r.aiNote]) : null,
         ]),
         el('div', { className: 'acc-due__actions' }, [
             r.extra ? badge(r.extra, 'warning', 'coins') : null,

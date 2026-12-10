@@ -100,12 +100,19 @@ final class EditAssistantActionTool extends AbstractEditEntityTool
             ? $this->container->get(WorkOrderRepository::class)->find((int) $model->entityId)
             : null;
 
-        return [[
-            'type' => 'notice',
-            'tone' => 'info',
-            'text' => trim((string) $model->title . ($order !== null ? " \u{2013} {$order->title}" : '') . '. ' . (string) $model->body
-                . ' Rileggi e cambia quello che vuoi: parte con "Manda al cliente".'),
-        ]];
+        $text = trim((string) $model->title . ($order !== null ? " \u{2013} {$order->title}" : '') . '. ' . (string) $model->body
+            . ' Rileggi e cambia quello che vuoi: parte con "Manda al cliente".');
+        // Scritto dall'AI (sul profilo del cliente, o leggendo la sua email): con la stellina.
+        if (preg_match("/scritt[oa] dall'assistente/i", (string) $model->body) === 1) {
+            return [[
+                'type' => 'ai-note',
+                'title' => "Scritto dall'assistente",
+                'text' => $text,
+                'guide' => "Il testo l'ha scritto l'assistente con l'AI, usando quello che sappiamo del cliente (profilo, tono, contatti) o leggendo la sua email. Non parte niente finche' non lo mandi tu.",
+            ]];
+        }
+
+        return [['type' => 'notice', 'tone' => 'info', 'text' => $text]];
     }
 
     protected function formTitleBelowDetail(): ?string

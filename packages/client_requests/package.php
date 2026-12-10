@@ -39,6 +39,15 @@ return [
                     'references' => ['package' => 'customers', 'table' => 'customers', 'column' => 'id'],
                     'autocomplete' => ['source' => '/riferimenti/customers/cerca'],
                 ],
+                'work_order_id' => [
+                    'sql' => 'INT UNSIGNED',
+                    'label' => 'Progetto',
+                    'nullable' => true,
+                    'format' => 'integer',
+                    'help' => "Se riguarda un progetto in corso: l'assistente lo riconosce dalle email.",
+                    'references' => ['package' => 'work_orders', 'table' => 'work_orders', 'column' => 'id'],
+                    'autocomplete' => ['source' => '/riferimenti/work_orders/cerca'],
+                ],
                 'summary' => [
                     'sql' => 'VARCHAR(255)',
                     'label' => 'Cosa chiede',
@@ -147,13 +156,20 @@ return [
                     'defaultRequired' => true,
                     'format' => 'datetime',
                 ],
+                // Cosa ha capito l'assistente leggendo l'email (si mostra sopra il form, con la stellina).
+                'ai_note' => [
+                    'sql' => 'TEXT',
+                    'label' => "Cosa ha capito l'assistente",
+                    'nullable' => true,
+                    'input' => 'textarea',
+                ],
             ],
             'layout' => [
                 'sections' => [
                     [
                         'label' => null,
                         'boxes' => [
-                            ['title' => 'La richiesta', 'area' => 'main', 'fields' => ['customer_id', 'summary', 'details', 'kind']],
+                            ['title' => 'La richiesta', 'area' => 'main', 'fields' => ['customer_id', 'work_order_id', 'summary', 'details', 'kind']],
                             ['title' => 'Chi e quando', 'area' => 'sidebar', 'fields' => ['assigned_user_id', 'due_date', 'priority', 'estimated_minutes', 'stage']],
                             ['title' => 'Da dove', 'area' => 'sidebar', 'fields' => ['channel', 'received_at', 'received_by_user_id']],
                             ['title' => 'Extra', 'area' => 'main', 'fields' => ['is_extra', 'extra_amount', 'resolution']],

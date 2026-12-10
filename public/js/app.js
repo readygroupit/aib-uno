@@ -52,6 +52,7 @@ import './components/simple-board.js';
 import './components/quote-summary.js';
 import './components/notifications.js';
 import './components/assistant.js';
+import './components/ai-note.js';
 import './components/knowledge.js';
 import './components/documents.js';
 import { checkWorklogNudge } from './worklog-nudge.js';

@@ -18,6 +18,9 @@ final class NotificationTypes
     public const CHANGE_REQUEST = 'change_request';
     public const ASSISTANT = 'assistant';
     public const MENTION = 'mention';
+    public const ASSISTANT_CASE = 'assistant_case';
+    public const MORNING_BRIEF = 'morning_brief';
+    public const WEEKLY_REPORT = 'weekly_report';
 
     /** @var array<string, array{label:string, help:string, in_app:bool, email:bool}> */
     public const ALL = [
@@ -29,6 +32,9 @@ final class NotificationTypes
         self::MENTION => ['label' => 'Ti coinvolgono', 'help' => 'Ti menzionano in un\'idea, una decisione o una nota di un cliente, o la condividono con la squadra.', 'in_app' => true, 'email' => true],
         self::ASSISTANT => ['label' => 'L\'assistente ti ricorda', 'help' => 'Date da fissare, approvazioni che aspettano, clienti da risentire, messaggi pronti da rileggere.', 'in_app' => true, 'email' => true],
         self::CHANGE_REQUEST => ['label' => 'Modifica chiesta dal cliente', 'help' => 'Il cliente chiede una modifica su un tuo progetto.', 'in_app' => true, 'email' => true],
+        self::ASSISTANT_CASE => ['label' => 'Un cliente da guardare', 'help' => 'Piu\' cose insieme su un tuo cliente (pagamenti, progetti fermi, umore, rinnovo): quando il caso si apre o peggiora, non a ogni giro.', 'in_app' => true, 'email' => true],
+        self::MORNING_BRIEF => ['label' => 'Il riepilogo del mattino', 'help' => 'Nei giorni lavorativi, verso le 8: le cose di oggi e, per la direzione, soldi, rischi e decisioni. Solo se c\'e\' qualcosa.', 'in_app' => false, 'email' => true],
+        self::WEEKLY_REPORT => ['label' => 'Il resoconto della settimana', 'help' => 'Il lunedi\' mattina, per chi ha il quadro dell\'agenzia: incassi, clienti da guardare, progetti, preventivi, cosa ha fatto l\'assistente.', 'in_app' => true, 'email' => true],
     ];
 
     public static function label(string $type): string

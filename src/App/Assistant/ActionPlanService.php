@@ -33,7 +33,7 @@ use App\Service\AuthService;
  */
 final class ActionPlanService
 {
-    public const ACTIONS = ['add_note', 'log_contact', 'notify', 'add_to_team', 'create_task'];
+    public const ACTIONS = ['add_note', 'log_contact', 'notify', 'add_to_team', 'create_task', 'create_opportunity', 'create_request'];
 
     private const PERMISSIONS = [
         'add_note' => 'client_knowledge.create',
@@ -41,6 +41,8 @@ final class ActionPlanService
         'notify' => null,
         'add_to_team' => 'customers.edit',
         'create_task' => 'tasks.create',
+        'create_opportunity' => 'work_orders.create',
+        'create_request' => 'client_requests.create',
     ];
 
     private const PACKAGES = [
@@ -49,6 +51,8 @@ final class ActionPlanService
         'notify' => 'notifications',
         'add_to_team' => 'customers',
         'create_task' => 'tasks',
+        'create_opportunity' => 'work_orders',
+        'create_request' => 'client_requests',
     ];
 
     private Container $container;
@@ -101,7 +105,7 @@ final class ActionPlanService
                 $people[(int) $user->id] = trim("{$user->firstName} {$user->lastName}");
             }
 
-            $needsCustomer = in_array($action, ['add_note', 'log_contact', 'add_to_team'], true);
+            $needsCustomer = in_array($action, ['add_note', 'log_contact', 'add_to_team', 'create_opportunity', 'create_request'], true);
             if ($needsCustomer && $customer === null) {
                 $problems[] = "Passo {$n}: serve un cliente.";
                 continue;
@@ -127,6 +131,11 @@ final class ActionPlanService
                 'nextDate' => $this->date((string) ($step['next_date'] ?? '')),
                 'role' => in_array($step['role'] ?? null, ['referente', 'social', 'grafica', 'video', 'sviluppo', 'adv', 'strategia', 'altro'], true) ? $step['role'] : 'altro',
                 'message' => trim((string) ($step['message'] ?? '')),
+                'budget' => trim((string) ($step['budget'] ?? '')),
+                'deadline' => $this->date((string) ($step['deadline'] ?? '')),
+                'requestKind' => in_array($step['request_kind'] ?? null, \App\ClientRequests\EmailReader::KINDS, true) ? $step['request_kind'] : 'altro',
+                'priority' => in_array($step['priority'] ?? null, \App\ClientRequests\EmailReader::priorities(), true) ? $step['priority'] : \App\ClientRequests\EmailReader::defaultPriority(),
+                'possibleExtra' => !empty($step['possible_extra']),
             ];
         }
 
@@ -154,6 +163,11 @@ final class ActionPlanService
             'notify' => "Avviso {$who}: " . ($step['message'] !== '' ? $step['message'] : $step['title']),
             'add_to_team' => "Metto {$who} nella squadra di {$step['customer']} ({$step['role']})",
             'create_task' => "Attivita' \u{ab}{$step['title']}\u{bb}" . ($who !== '' ? " per {$who}" : '') . ' entro il ' . date('d/m/Y', strtotime($step['date'])) . ($step['customer'] !== null ? " ({$where})" : ''),
+            'create_opportunity' => "Nuova opportunita' per {$step['customer']}: \u{ab}{$step['title']}\u{bb}"
+                . ($step['budget'] !== '' ? ", budget {$step['budget']}" : '') . ($step['deadline'] !== null ? ', entro il ' . date('d/m/Y', strtotime($step['deadline'])) : '')
+                . " (da contattare: te lo ricorda Ada)",
+            'create_request' => "Richiesta di {$where}: \u{ab}{$step['title']}\u{bb} ({$step['requestKind']}, priorita' {$step['priority']}"
+                . ($step['deadline'] !== null ? ', entro il ' . date('d/m/Y', strtotime($step['deadline'])) : '') . ')' . ($step['possibleExtra'] ? ', forse extra' : ''),
             default => $step['action'],
         };
     }
@@ -242,6 +256,40 @@ final class ActionPlanService
                         $this->container->get(NotificationService::class)->notify($userId, NotificationTypes::TASK_ASSIGNED, "Nuova attivita' per te: {$step['title']}", null, '/attivita/' . $taskId, 'tasks', $taskId);
                     }
                     $done[] = count($assignees) === 1 ? "1 attivita'" : count($assignees) . " attivita'";
+                    break;
+                case 'create_opportunity':
+                    $orderId = $this->container->get(WorkOrderRepository::class)->insert([
+                        'customer_id' => $step['customerId'],
+                        'title' => mb_substr($step['title'] !== '' ? $step['title'] : 'Nuova opportunita\'', 0, 200),
+                        'stage' => 'contatto',
+                        'priority' => 'normale',
+                        'owner_user_id' => $me ?: null,
+                        'start_date' => date('Y-m-d'),
+                        'due_date' => $step['deadline'],
+                        'source_channel' => in_array($step['channel'], ['telefono', 'whatsapp', 'email'], true) ? $step['channel'] : 'di persona',
+                        'notes' => trim(($step['body'] !== '' ? $step['body'] : '') . ($step['budget'] !== '' ? "\nBudget indicato: {$step['budget']}" : '') . "\n(Dal resoconto dettato, letto dall'assistente.)"),
+                        'last_activity_at' => date('Y-m-d H:i:s'),
+                    ]);
+                    $open = '/commesse/' . $orderId;
+                    $done[] = "opportunita' creata";
+                    break;
+                case 'create_request':
+                    $requestId = $this->container->get(\App\Repository\ClientRequestRepository::class)->insert([
+                        'customer_id' => $step['customerId'],
+                        'work_order_id' => $step['workOrderId'],
+                        'summary' => mb_substr($step['title'] !== '' ? $step['title'] : 'Richiesta', 0, 255),
+                        'details' => $step['body'] !== '' ? $step['body'] : $step['title'],
+                        'kind' => $step['requestKind'],
+                        'priority' => $step['priority'],
+                        'due_date' => $step['deadline'],
+                        'channel' => match ($step['channel']) { 'telefono', 'videochiamata' => 'telefono', 'whatsapp' => 'whatsapp', 'email' => 'email', default => 'di persona' },
+                        'received_at' => date('Y-m-d H:i:s'),
+                        'received_by_user_id' => $me ?: null,
+                        'stage' => 'nuova',
+                        'ai_note' => "Dal resoconto dettato, letta dall'assistente." . ($step['possibleExtra'] ? ' Forse e\' un extra: decidi tu.' : ''),
+                    ]);
+                    $this->container->get(\App\ClientRequests\ClientRequestService::class)->sync($requestId);
+                    $done[] = 'richiesta segnata';
                     break;
             }
             $open ??= $step['workOrderId'] !== null ? '/commesse/' . $step['workOrderId'] : ($step['customerId'] !== null ? '/clienti/' . $step['customerId'] : null);

@@ -46,4 +46,15 @@ final class AssistantActionRepository extends AbstractRepository
 
         return array_map(static fn (array $row) => AssistantAction::fromArray($row), $rows);
     }
+
+    /** @return AssistantAction[] tutto quello che l'assistente ha proposto, fatto o segnalato tra due momenti (per tutti) */
+    public function between(string $from, string $to): array
+    {
+        $rows = $this->db->fetchAll(
+            "SELECT * FROM assistant_actions WHERE status != 0 AND COALESCE(decided_at, created_at) BETWEEN :from AND :to ORDER BY id",
+            ['from' => $from, 'to' => $to]
+        );
+
+        return array_map(static fn (array $row) => AssistantAction::fromArray($row), $rows);
+    }
 }

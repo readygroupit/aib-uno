@@ -283,6 +283,7 @@ return [
     'quotes-client-link' => ['path' => '/preventivi/:id/link-cliente', 'controller' => QuotesController::class, 'action' => 'clientLink'],
     'quotes-print' => ['path' => '/preventivi/:id/stampa', 'controller' => QuotesController::class, 'action' => 'print'],
     'client-requests-take' => ['path' => '/richieste/:id/prendo', 'controller' => ClientRequestsController::class, 'action' => 'take'],
+    'client-requests-assign' => ['path' => '/richieste/:id/assegna', 'controller' => ClientRequestsController::class, 'action' => 'assign'],
     'client-requests-complete' => ['path' => '/richieste/:id/fatta', 'controller' => ClientRequestsController::class, 'action' => 'complete'],
     'client-requests-bill' => ['path' => '/richieste/:id/in-conto', 'controller' => ClientRequestsController::class, 'action' => 'bill'],
     // Contratti e riempimento prima di '/piano-editoriale/:id' (first-match-wins).
@@ -328,6 +329,8 @@ return [
     'assistant-postpone' => ['path' => '/assistente/rimanda', 'controller' => \Index\Controller\AssistantController::class, 'action' => 'postpone'],
     ...entityRoutes('seasonal_events', '/assistente/stagioni', \Index\Controller\SeasonalEventsController::class),
     'assistant' => ['path' => '/assistente', 'controller' => \Index\Controller\AssistantController::class, 'action' => 'index'],
+    'assistant-cases' => ['path' => '/assistente/casi', 'controller' => \Index\Controller\AssistantController::class, 'action' => 'cases'],
+    'assistant-weekly' => ['path' => '/assistente/settimana', 'controller' => \Index\Controller\AssistantController::class, 'action' => 'weekly'],
     'assistant-rules' => ['path' => '/assistente/regole', 'controller' => \Index\Controller\AssistantController::class, 'action' => 'rules'],
     'assistant-prepare' => ['path' => '/assistente/prepara', 'controller' => \Index\Controller\AssistantController::class, 'action' => 'prepare'],
     'assistant-dismiss' => ['path' => '/assistente/azioni/:id/scarta', 'controller' => \Index\Controller\AssistantController::class, 'action' => 'dismiss'],

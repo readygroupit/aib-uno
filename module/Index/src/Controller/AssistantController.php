@@ -67,6 +67,7 @@ final class AssistantController extends AbstractEntityController
     {
         return match ($action) {
             'rules' => 'assistant.manage',
+            'weekly' => 'assistant.overview',
             'postpone' => 'customers.view',
             'new', 'delete' => 'users.manage',
             default => null,
@@ -79,6 +80,39 @@ final class AssistantController extends AbstractEntityController
             'agent' => (string) $this->request->get('agente', ''),
             'view' => $this->request->get('vista') === 'giornata' ? 'agenda' : 'agents',
         ]), ['title' => 'I tuoi agenti']);
+    }
+
+    /**
+     * I clienti da guardare: tutti per chi ha il quadro dell'agenzia, i
+     * propri per gli altri. Con il piano e la storia di ciascuno.
+     */
+    public function casesAction(): ?string
+    {
+        $service = $this->container->get(AssistantService::class);
+        $service->collect(null);
+        $cases = $this->container->get(\App\Assistant\CaseService::class)->forViewer($this->userId(), date('Y-m-d'));
+        $overview = $this->container->get(AuthService::class)->hasPermission('assistant.overview');
+
+        return $this->renderPage([[
+            'type' => 'assistant-cases',
+            'title' => 'Clienti da guardare',
+            'intro' => ($overview ? 'Tutti i clienti' : 'I tuoi clienti') . " su cui piu' cose vanno guardate insieme: pagamenti, progetti fermi, umore, rinnovi. "
+                . "Il piano dice in che ordine muoversi; il caso si chiude da solo quando i problemi spariscono.",
+            'cases' => $cases,
+            'weeklyHref' => $overview ? '/assistente/settimana' : null,
+        ]], ['title' => 'Clienti da guardare']);
+    }
+
+    /** Il resoconto della settimana (?settimana=AAAA-MM-GG per un'altra). */
+    public function weeklyAction(): ?string
+    {
+        $monday = (string) $this->request->get('settimana', '');
+        $report = $this->container->get(\App\Assistant\BriefingService::class)->weekly(
+            $this->userId(),
+            preg_match('/^\d{4}-\d{2}-\d{2}$/', $monday) ? $monday : null
+        );
+
+        return $this->renderPage([['type' => 'assistant-weekly'] + $report], ['title' => 'Resoconto della settimana']);
     }
 
     public function editAction(): ?string

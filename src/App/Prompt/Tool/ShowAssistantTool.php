@@ -58,7 +58,7 @@ final class ShowAssistantTool implements PromptToolInterface, PromptConversation
 
     public function triggers(): array
     {
-        return ['assistente', 'agenti', 'i miei agenti', "cosa c'e' da decidere", 'cosa devo decidere', 'le mie cose'];
+        return ['assistente', 'agenti', 'i miei agenti', "cosa c'e' da decidere", 'cosa devo decidere', 'le mie cose', 'riepilogo', 'il mio giorno'];
     }
 
     public function execute(array $input): array
@@ -67,9 +67,23 @@ final class ShowAssistantTool implements PromptToolInterface, PromptConversation
         $auth = $this->container->get(AuthService::class);
         // La home: la ricerca resta al centro, sotto i colleghi digitali (homeBelow, vedi hero.js).
         if (!empty($input['home'])) {
-            $home = $service->colleaguesFor((int) $auth->currentUserId());
+            $userId = (int) $auth->currentUserId();
+            // Tutto una volta sola: il riepilogo del mattino e i colleghi lo usano entrambi.
+            $all = $service->collect(null);
+            $home = $service->colleaguesFor($userId, $all);
+            $brief = $this->container->get(\App\Assistant\BriefingService::class)->morning($userId, $all);
 
             return [[
+                'type' => 'assistant-brief',
+                'homeBelow' => true,
+                'greeting' => $brief['greeting'],
+                'summary' => $brief['summary'],
+                'numbers' => $brief['numbers'],
+                'cases' => array_slice($brief['cases'], 0, 4),
+                'casesCount' => count($brief['cases']),
+                'casesHref' => '/assistente/casi',
+                'weeklyHref' => $auth->hasPermission('assistant.overview') ? '/assistente/settimana' : null,
+            ], [
                 'type' => 'assistant-colleagues',
                 'homeBelow' => true,
                 'summary' => $home['summary'],
@@ -84,11 +98,10 @@ final class ShowAssistantTool implements PromptToolInterface, PromptConversation
         // cosa ha fatto e come lavora. La vecchia giornata a sezioni resta per ?vista=giornata.
         if (($input['view'] ?? 'agents') !== 'agenda') {
             $agents = $service->agentsFor((int) $auth->currentUserId(), $name, $auth->hasPermission('assistant.manage'));
+            // Entrando si vede tutto (ogni cosa con il suo agente); ?agente= ne sceglie uno.
             $pick = (string) ($input['agent'] ?? '');
             if (!in_array($pick, array_column($agents, 'key'), true)) {
-                $busiest = $agents;
-                usort($busiest, static fn (array $a, array $b) => [['urgent' => 0, 'soon' => 1, 'calm' => 2, 'none' => 3][$a['tone']], -$a['count']] <=> [['urgent' => 0, 'soon' => 1, 'calm' => 2, 'none' => 3][$b['tone']], -$b['count']]);
-                $pick = $busiest[0]['key'] ?? 'projects';
+                $pick = 'all';
             }
 
             return [[

@@ -94,9 +94,26 @@ final class WorkOrderMembersController extends AbstractEntityController
         return in_array($action, ['assign', 'remove'], true) ? 'work_orders.edit' : parent::requiredPermissionForAction($action);
     }
 
+    /** La squadra la compone chi ha la fase "Comporre la squadra" (o il responsabile del progetto). */
+    private function canChangeTeam(int $workOrderId): bool
+    {
+        $ok = $this->container->get(\App\Work\TaskService::class)->canWorkStepOf(
+            $workOrderId,
+            static fn ($step) => $step->kind === \App\Work\ProcessService::KIND_TEAM
+        );
+        if (!$ok) {
+            $this->json(['ok' => false, 'message' => 'La squadra la compone chi ha la fase "Comporre la squadra" o il responsabile del progetto.'], 403);
+        }
+
+        return $ok;
+    }
+
     /** Dalla fase "Comporre la squadra": una persona in un ruolo. */
     public function assignAction(): void
     {
+        if (!$this->canChangeTeam((int) $this->param('id'))) {
+            return;
+        }
         $message = $this->container->get(\App\Work\ProcessService::class)->assignRole(
             (int) $this->param('id'),
             (int) $this->request->get('role_id', 0),
@@ -109,6 +126,10 @@ final class WorkOrderMembersController extends AbstractEntityController
     /** Dalla fase "Comporre la squadra": toglie una persona. */
     public function removeAction(): void
     {
+        $member = $this->repository()->find((int) $this->param('id'));
+        if ($member instanceof \App\Model\WorkOrderMember && !$this->canChangeTeam((int) $member->workOrderId)) {
+            return;
+        }
         $message = $this->container->get(\App\Work\ProcessService::class)->removeMember((int) $this->param('id'));
         $this->json(['ok' => $message !== 'Persona non trovata.', 'message' => $message]);
     }

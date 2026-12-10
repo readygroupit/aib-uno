@@ -247,6 +247,25 @@ final class EditTaskTool extends AbstractEditEntityTool
                 'tip' => "Data, persona, stima e testo dell'attivita' si cambiano nella scheda \"Dettagli\".",
             ],
         ]];
+        // Non e' sua: la vede, ma non la puo' segnare, spuntare, scrivere o passare.
+        $taskService = $this->container->get(\App\Work\TaskService::class);
+        if (!$taskService->canWork($model)) {
+            $components[0]['hideToggle'] = true;
+            $components[0]['assign'] = null;
+            $components[1] = array_merge($components[1], [
+                'readOnly' => $taskService->notYoursMessage($model),
+                'saveAction' => null,
+                'itemNoteAction' => null,
+                'embedForm' => null,
+                'stepActions' => [],
+                'clientApproval' => null,
+                'autoClose' => null,
+                // Restano solo i link per andare a vedere (es. il preventivo).
+                'actions' => array_values(array_filter($components[1]['actions'] ?? [], static fn (array $a) => isset($a['href']))),
+                'outcome' => $components[1]['outcome'] !== null ? ['readOnly' => true] + $components[1]['outcome'] : null,
+                'files' => $components[1]['files'] !== null ? ['uploadAction' => null] + $components[1]['files'] : null,
+            ]);
+        }
         if ($brief !== null) {
             $components[] = $brief;
         }

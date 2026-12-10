@@ -76,6 +76,8 @@ function autosize(area) {
  * solo pulsante chiude l'attivita'.
  */
 function renderTaskWork(data) {
+    // Fatta, oppure non e' sua (sola lettura): niente spunte ne' modifiche.
+    const locked = Boolean(data.done || data.readOnly);
     const g = guideParts(data.guide, data.title);
     const status = el('span', { className: 'tw-status', 'aria-live': 'polite' });
     const progress = el('span', { className: 'tw-progress' });
@@ -139,13 +141,14 @@ function renderTaskWork(data) {
         const text = el('span', { className: 'tw-text', id: textId }, [item.text]);
         let check = null;
         if (checkable) {
-            check = el('button', { type: 'button', className: 'tw-check', role: 'checkbox', 'aria-labelledby': textId, disabled: data.done ? '' : null }, [icon('check')]);
-            check.addEventListener('click', () => setDone(row, !row.done));
-            text.addEventListener('click', () => { if (!data.done) setDone(row, !row.done); });
+            check = el('button', { type: 'button', className: 'tw-check', role: 'checkbox', 'aria-labelledby': textId, disabled: locked ? '' : null }, [icon('check')]);
+            check.addEventListener('click', () => { if (!locked) setDone(row, !row.done); });
+            text.addEventListener('click', () => { if (!locked) setDone(row, !row.done); });
         }
         if (data.withAnswers) {
             row.area = el('textarea', { className: 'tw-answer', rows: '1', name: `q${item.index}`, placeholder: data.answerPlaceholder || 'Note', 'aria-labelledby': textId });
             row.area.value = item.answer || '';
+            row.area.readOnly = Boolean(data.readOnly);
             row.area.addEventListener('input', () => {
                 autosize(row.area);
                 // La prima risposta spunta la voce.
@@ -214,7 +217,7 @@ function renderTaskWork(data) {
     });
 
     // "Comporre la squadra": ogni ruolo con le sue persone; si aggiunge e si toglie qui.
-    const teamBlock = data.team ? teamEditor(data.team, data.done) : null;
+    const teamBlock = data.team ? teamEditor(data.team, locked) : null;
     // Data chiave: cosa e' stato fissato (data, email mandata) e il form
     // della data (chiuso se c'e' gia': "Cambia la data"); salva e resta qui.
     const formBlock = data.embedForm || data.milestone ? el('div', { className: 'tw-embed' }, [
@@ -222,7 +225,7 @@ function renderTaskWork(data) {
         data.embedForm ? renderComponent(data.embedForm) : null,
     ]) : null;
     // Consegna: le cose da consegnare, da spuntare qui.
-    const deliveryBlock = data.deliverables ? deliveryList(data.deliverables, data.done) : null;
+    const deliveryBlock = data.deliverables ? deliveryList(data.deliverables, locked) : null;
     // Appuntamento: quelli del progetto e "Fissa l'appuntamento" (nel pannello).
     const meetingBlock = data.appointments ? meetingList(data.appointments) : null;
     // Esito e note della fase (si salvano mentre si scrive).
@@ -235,7 +238,13 @@ function renderTaskWork(data) {
     const stepButtons = data.stepActions && data.stepActions.length ? actionsRow(data.stepActions) : null;
 
     let footer = null;
-    if (!data.done && data.autoClose) {
+    if (data.readOnly) {
+        // Non e' sua: la vede, con chi la deve fare; restano i link per andare a vedere.
+        footer = el('div', { className: 'tw-footer' }, [
+            el('span', { className: 'tw-status tw-status--auto' }, [icon('lock'), data.readOnly]),
+            ...actionButtons.map((b) => { b.className = 'btn btn--secondary'; return b; }),
+        ]);
+    } else if (!data.done && data.autoClose) {
         footer = el('div', { className: 'tw-footer' }, [
             el('span', { className: 'tw-status tw-status--auto' }, [icon('arrows-rotate'), data.autoClose]),
             ...actionButtons,
@@ -285,6 +294,7 @@ function renderTaskWork(data) {
 function outcomeEditor(o, setStatus) {
     const area = el('textarea', { className: 'tw-answer', rows: '3', placeholder: o.placeholder || '', 'aria-label': o.label });
     area.value = o.value || '';
+    area.readOnly = Boolean(o.readOnly);
     let timer = null;
     const save = async () => {
         clearTimeout(timer);
@@ -340,8 +350,8 @@ function filesPanel(f) {
     return el('div', { className: 'tw-block' }, [
         el('div', { className: 'tw-block__head' }, [
             el('h3', { className: 'tw-block__title' }, [icon('folder'), 'File', f.items.length ? el('span', { className: 'tw-progress' }, [String(f.items.length)]) : null]),
-            button,
-            input,
+            f.uploadAction ? button : null,
+            f.uploadAction ? input : null,
         ]),
         el('p', { className: 'tw-line-desc' }, [where]),
         f.items.length ? el('ul', { className: 'tw-files' }, f.items.map((d) => el('li', {}, [

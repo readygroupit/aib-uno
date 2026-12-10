@@ -68,7 +68,8 @@ final class ProcessOverviewService
         $me = (int) $auth->currentUserId();
         $canManage = $auth->hasPermission('work_orders.edit');
 
-        $decorated = array_map(function (array $item) use ($tasks, $modelSteps, $roles, $me, $canManage) {
+        $taskService = $this->container->get(TaskService::class);
+        $decorated = array_map(function (array $item) use ($tasks, $modelSteps, $roles, $taskService) {
             $task = $tasks[(int) $item['id']] ?? null;
             $step = $task instanceof Task && $task->sourceStepId !== null ? ($modelSteps[(int) $task->sourceStepId] ?? null) : null;
             $item['phase'] = $step?->phase;
@@ -77,7 +78,7 @@ final class ProcessOverviewService
             $item['optional'] = $step !== null && (int) $step->isOptional === 1;
             $item['skipped'] = $task instanceof Task && $task->stage === 'annullata';
             $item['actions'] = [];
-            if ($task instanceof Task && $task->isOpen() && $step !== null && ((int) $task->assignedUserId === $me || $canManage)) {
+            if ($task instanceof Task && $task->isOpen() && $step !== null && $taskService->canWork($task)) {
                 if ($step->kind === ProcessService::KIND_APPROVAL) {
                     $item['actions'][] = ['label' => 'Approva', 'action' => "/attivita/{$task->id}/approva", 'variant' => 'primary', 'icon' => 'thumbs-up'];
                     $item['actions'][] = ['label' => 'Rimanda indietro', 'action' => "/attivita/{$task->id}/rimanda", 'variant' => 'secondary', 'ask' => 'Cosa va sistemato?', 'placeholder' => 'Es. il logo e\' troppo simile alla concorrenza'];

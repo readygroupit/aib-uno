@@ -102,13 +102,60 @@ final class TasksController extends AbstractEntityController
         return null;
     }
 
-    /** Fatta / da rifare, con un clic dalle liste. */
-    public function toggleAction(): void
+    /**
+     * Il form della scheda "Dettagli" e l'eliminazione: solo chi puo'
+     * lavorare l'attivita' (TaskService::canWork()).
+     */
+    public function editAction(): ?string
+    {
+        $blocked = $this->request->getMethod() === 'POST' ? $this->blockedPage() : null;
+
+        return $blocked ?? parent::editAction();
+    }
+
+    public function deleteAction(): ?string
+    {
+        return $this->blockedPage() ?? parent::deleteAction();
+    }
+
+    private function blockedPage(): ?string
+    {
+        $task = $this->repository()->find((int) $this->param('id'));
+        $service = $this->container->get(TaskService::class);
+        if (!$task instanceof Task || $service->canWork($task)) {
+            return null;
+        }
+
+        return $this->renderPage(
+            $this->container->get(EditTaskTool::class)->buildPage($task, $service->notYoursMessage($task), 'error'),
+            ['title' => $this->editPageTitle()]
+        );
+    }
+
+    /** L'attivita' se chi chiede la puo' lavorare; altrimenti risponde lui (404 o 403) e torna null. */
+    private function workable(): ?Task
     {
         $task = $this->repository()->find((int) $this->param('id'));
         if (!$task instanceof Task) {
             $this->json(['ok' => false, 'message' => "Attivita' non trovata."], 404);
 
+            return null;
+        }
+        $service = $this->container->get(TaskService::class);
+        if (!$service->canWork($task)) {
+            $this->json(['ok' => false, 'message' => $service->notYoursMessage($task)], 403);
+
+            return null;
+        }
+
+        return $task;
+    }
+
+    /** Fatta / da rifare, con un clic dalle liste. */
+    public function toggleAction(): void
+    {
+        $task = $this->workable();
+        if ($task === null) {
             return;
         }
 
@@ -141,6 +188,9 @@ final class TasksController extends AbstractEntityController
     /** Un punto della checklist spuntato (o tolto) dalla pagina dell'attivita'. */
     public function checkAction(): void
     {
+        if ($this->workable() === null) {
+            return;
+        }
         $done = $this->container->get(TaskService::class)->toggleChecklistItem((int) $this->param('id'), (int) $this->request->get('index', -1));
         if ($done === null) {
             $this->json(['ok' => false, 'message' => 'Punto non trovato.'], 404);
@@ -175,6 +225,9 @@ final class TasksController extends AbstractEntityController
     /** A chi tocca questa attivita' (dalla sua pagina). */
     public function assignAction(): void
     {
+        if ($this->workable() === null) {
+            return;
+        }
         $userId = (int) $this->request->get('user_id', 0);
         $user = $userId > 0 ? $this->container->get(\App\Repository\UserRepository::class)->find($userId) : null;
         $task = $user !== null ? $this->container->get(TaskService::class)->assign((int) $this->param('id'), $userId) : null;
@@ -189,6 +242,9 @@ final class TasksController extends AbstractEntityController
     /** L'esito e le note della fase (si salva mentre si scrive). */
     public function outcomeAction(): void
     {
+        if ($this->workable() === null) {
+            return;
+        }
         $ok = $this->container->get(\App\Work\TaskWorkService::class)->saveOutcome((int) $this->param('id'), (string) $this->request->get('text', ''));
         $this->json(['ok' => $ok, 'message' => $ok ? 'Salvato.' : "Attivita' non trovata."], $ok ? 200 : 404);
     }
@@ -196,6 +252,9 @@ final class TasksController extends AbstractEntityController
     /** La nota di una voce della checklist (si salva mentre si scrive). */
     public function itemNoteAction(): void
     {
+        if ($this->workable() === null) {
+            return;
+        }
         $ok = $this->container->get(\App\Work\TaskWorkService::class)->saveItemNote((int) $this->param('id'), (int) $this->request->get('index', -1), (string) $this->request->get('text', ''));
         $this->json(['ok' => $ok, 'message' => $ok ? 'Salvato.' : 'Voce non trovata.'], $ok ? 200 : 404);
     }
@@ -203,7 +262,10 @@ final class TasksController extends AbstractEntityController
     /** Un file dalla fase: sul Drive nella cartella della fase, o in attesa se il Drive non c'e'. */
     public function uploadAction(): void
     {
-        $task = $this->repository()->find((int) $this->param('id'));
+        $task = $this->workable();
+        if ($task === null) {
+            return;
+        }
         $file = $this->request->file('file');
         if (!$task instanceof Task || $file === null) {
             $this->json(['ok' => false, 'message' => $file === null ? 'Nessun file arrivato (troppo grande per il server?).' : "Attivita' non trovata."], 422);
@@ -236,6 +298,9 @@ final class TasksController extends AbstractEntityController
     /** Approvazione finale del cliente: data ed email, poi la fase si chiude. */
     public function clientApprovedAction(): void
     {
+        if ($this->workable() === null) {
+            return;
+        }
         $error = $this->container->get(\App\Work\TaskWorkService::class)->clientApproved(
             (int) $this->param('id'),
             (string) $this->request->get('date', ''),
@@ -297,6 +362,9 @@ final class TasksController extends AbstractEntityController
 
             return null;
         }
+        if ($this->workable() === null) {
+            return null;
+        }
         $knowledge = $this->container->get(\App\Knowledge\KnowledgeService::class);
         $answers = [];
         foreach (array_keys($knowledge->briefingQuestions($task)) as $i) {
@@ -324,9 +392,9 @@ final class TasksController extends AbstractEntityController
 
             return null;
         }
-        $auth = $this->container->get(\App\Service\AuthService::class);
-        if ((int) $task->assignedUserId !== (int) $auth->currentUserId() && !$auth->hasPermission('work_orders.edit')) {
-            $this->json(['ok' => false, 'message' => "Non e' una tua attivita'."], 403);
+        $service = $this->container->get(TaskService::class);
+        if (!$service->canWork($task)) {
+            $this->json(['ok' => false, 'message' => $service->notYoursMessage($task)], 403);
 
             return null;
         }

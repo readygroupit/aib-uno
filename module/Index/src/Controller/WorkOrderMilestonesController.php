@@ -62,6 +62,26 @@ final class WorkOrderMilestonesController extends AbstractEntityController
         return 'Data chiave aggiunta.';
     }
 
+    /** Fissare o cambiare la data: chi puo' lavorare la sua fase "Fissare ..." (TaskService::canWorkStepOf()). */
+    public function editAction(): ?string
+    {
+        if ($this->request->getMethod() === 'POST') {
+            $milestone = $this->repository()->find((int) $this->param('id'));
+            if ($milestone instanceof \App\Model\WorkOrderMilestone && $milestone->workOrderId !== null
+                && !$this->container->get(\App\Work\TaskService::class)->canWorkStepOf(
+                    (int) $milestone->workOrderId,
+                    static fn ($step) => $step->milestoneId !== null && (int) $step->milestoneId === (int) $milestone->milestoneId
+                )) {
+                return $this->renderPage(
+                    $this->container->get(EditWorkOrderMilestoneTool::class)->buildPage($milestone, "Questa data la fissa chi ha la sua fase o il responsabile del progetto.", 'error'),
+                    ['title' => $this->editPageTitle()]
+                );
+            }
+        }
+
+        return parent::editAction();
+    }
+
     /** Appuntamento, email al cliente (una volta), fase chiusa, squadra avvisata. */
     protected function afterUpdate(int $id, AbstractModel $before): ?string
     {

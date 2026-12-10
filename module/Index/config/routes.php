@@ -228,6 +228,7 @@ return [
     // Anche questi prima di '/clienti/:id', per lo stesso motivo.
     // Un'idea della roadmap diventa un progetto (prima delle rotte del diario).
     'customer-note-to-project' => ['path' => '/clienti/diario/:id/progetto', 'controller' => WorkOrdersController::class, 'action' => 'fromIdea'],
+    'customer-service-to-project' => ['path' => '/servizi-clienti/:id/avvia-progetto', 'controller' => WorkOrdersController::class, 'action' => 'fromService'],
     ...entityRoutes('customer_notes', '/clienti/diario', \Index\Controller\CustomerNotesController::class),
     ...entityRoutes('customer_profiles', '/clienti/profilo', \Index\Controller\CustomerProfilesController::class),
     ...entityRoutes('customer_contacts', '/clienti/referenti', CustomerContactsController::class),

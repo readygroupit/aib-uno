@@ -591,7 +591,32 @@ final class AccountOverviewService
             ] : null,
             'margin' => $margin !== null ? "margine {$margin}%" : null,
             'canRenew' => $service->stage === 'attivo' && $service->isRecurring(),
-        ];
+        ] + $this->projectInfo($service);
+    }
+
+    /**
+     * Il progetto del servizio: quello gia' avviato (link) oppure, se il
+     * servizio del listino ha un processo di lavoro, l'indirizzo del
+     * pulsante "Avvia il progetto" (WorkOrdersController::fromServiceAction()).
+     *
+     * @return array{project: ?array, startProject: ?string}
+     */
+    public function projectInfo(CustomerService $service): array
+    {
+        $none = ['project' => null, 'startProject' => null];
+        if ($service->serviceId === null || !in_array('work_orders', PackageCatalogService::installedNames(), true)) {
+            return $none;
+        }
+        $order = $this->container->get(\App\Repository\WorkOrderRepository::class)->findByCustomerService((int) $service->id);
+        if ($order !== null) {
+            return ['project' => ['href' => '/commesse/' . $order->id, 'stage' => (string) $order->stage], 'startProject' => null];
+        }
+        $type = $this->container->get(\App\Repository\WorkOrderTypeRepository::class)->findByService((int) $service->serviceId);
+        if ($type === null || $type->stage === 'non in uso' || in_array($service->stage, ['disdetto', 'concluso'], true)) {
+            return $none;
+        }
+
+        return ['project' => null, 'startProject' => '/servizi-clienti/' . $service->id . '/avvia-progetto'];
     }
 
     public function priceLabel(CustomerService $service): string

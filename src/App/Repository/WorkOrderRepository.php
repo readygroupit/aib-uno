@@ -26,6 +26,19 @@ final class WorkOrderRepository extends AbstractRepository
         return array_map(static fn (array $row) => WorkOrder::fromArray($row), $rows);
     }
 
+    /** Il progetto avviato da un servizio del cliente (escluso quello annullato o non acquisito). */
+    public function findByCustomerService(int $customerServiceId): ?WorkOrder
+    {
+        $rows = $this->db->fetchAll(
+            "SELECT * FROM work_orders WHERE status != 0 AND customer_service_id = :id
+               AND (stage IS NULL OR stage NOT IN ('annullata', 'non acquisita'))
+             ORDER BY id DESC LIMIT 1",
+            ['id' => $customerServiceId]
+        );
+
+        return $rows !== [] ? WorkOrder::fromArray($rows[0]) : null;
+    }
+
     public function findByQuote(int $quoteId): ?WorkOrder
     {
         $rows = $this->findAll(['quote_id' => $quoteId], 'id');

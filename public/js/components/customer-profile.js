@@ -77,7 +77,22 @@ function kpiRow(c) {
     ]);
 }
 
-function serviceCard(s, canRenew = true) {
+// Il progetto del servizio: gia' avviato (link) o da avviare (pulsante, se il servizio ha un processo).
+function serviceProject(s, canStart) {
+    if (s.project) {
+        return el('a', { className: 'btn btn--ghost btn--small', href: s.project.href }, [icon('route'), `Progetto: ${s.project.stage}`]);
+    }
+    if (canStart && s.startProject) {
+        return actionButton('Avvia il progetto', s.startProject, {
+            confirm: `Avviare il progetto "${s.title}" con il suo processo di lavoro? Si creano le fasi e la squadra riceve l'avviso.`,
+            iconName: 'route',
+            variant: 'primary',
+        });
+    }
+    return null;
+}
+
+function serviceCard(s, canRenew = true, canStart = false) {
     return el('article', { className: 'acc-service' + (s.stage !== 'attivo' ? ' acc-service--inactive' : '') }, [
         el('div', { className: 'acc-service__top' }, [
             el('a', { className: 'acc-service__title', href: s.href }, [s.title]),
@@ -93,9 +108,12 @@ function serviceCard(s, canRenew = true) {
         ]) : null,
         el('div', { className: 'acc-service__foot' }, [
             s.margin ? el('span', { className: 'acc-muted' }, [s.margin]) : el('span'),
-            canRenew && s.canRenew && s.renewal && s.renewal.tone !== 'neutral'
-                ? actionButton('Rinnova ora', `/servizi-clienti/${s.id}/rinnova`, { confirm: 'Rinnovare adesso per un altro periodo?', iconName: 'arrows-rotate' })
-                : null,
+            el('span', { className: 'acc-service__actions' }, [
+                serviceProject(s, canStart),
+                canRenew && s.canRenew && s.renewal && s.renewal.tone !== 'neutral'
+                    ? actionButton('Rinnova ora', `/servizi-clienti/${s.id}/rinnova`, { confirm: 'Rinnovare adesso per un altro periodo?', iconName: 'arrows-rotate' })
+                    : null,
+            ]),
         ]),
     ]);
 }
@@ -176,7 +194,7 @@ function renderCustomerProfile(data) {
     if (data.showBilling && show('services')) {
         const newServiceHref = `/servizi-clienti/nuovo?customer_id=${c.id}`;
         blocks.push(section('Servizi', data.services.length
-            ? [el('div', { className: 'acc-services' }, data.services.map((s) => serviceCard(s, can('renewService'))))]
+            ? [el('div', { className: 'acc-services' }, data.services.map((s) => serviceCard(s, can('renewService'), can('startProject'))))]
             : [el('p', { className: 'acc-empty' }, ['Nessun servizio ancora.', can('newService') ? ' ' : null, can('newService') ? el('a', { href: newServiceHref }, ['Aggiungi il primo']) : null])],
         can('newService') ? el('a', { className: 'btn btn--ghost btn--small', href: newServiceHref }, [icon('plus'), 'Nuovo servizio']) : null, 'services'));
 

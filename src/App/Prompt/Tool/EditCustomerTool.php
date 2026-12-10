@@ -28,6 +28,7 @@ final class EditCustomerTool extends AbstractEditEntityTool
         'newRequest' => 'client_requests.create',
         'portal' => 'customers.edit',
         'newWorkOrder' => 'work_orders.create',
+        'startProject' => 'work_orders.create',
         'newAppointment' => 'appointments.create',
         'newInstallment' => 'installments.create',
         'logTouchpoint' => 'client_health.create',

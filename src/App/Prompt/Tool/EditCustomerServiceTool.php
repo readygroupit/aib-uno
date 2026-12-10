@@ -81,6 +81,15 @@ final class EditCustomerServiceTool extends AbstractEditEntityTool
         $data = $this->overview->serviceDetail($model);
 
         $actions = [];
+        $project = $this->overview->projectInfo($model);
+        if ($project['startProject'] !== null && $this->auth->hasPermission('work_orders.create')) {
+            $actions[] = [
+                'label' => 'Avvia il progetto',
+                'action' => $project['startProject'],
+                'confirm' => "Avviare il progetto con il suo processo di lavoro? Si creano le fasi e la squadra riceve l'avviso.",
+                'variant' => 'primary',
+            ];
+        }
         if ($data['service']['canRenew']) {
             $actions[] = [
                 'label' => 'Rinnova ora',

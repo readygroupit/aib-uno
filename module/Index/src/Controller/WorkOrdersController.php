@@ -76,7 +76,7 @@ final class WorkOrdersController extends AbstractEntityController
         if ($action === 'quote') {
             return 'quotes.create';
         }
-        if ($action === 'fromIdea') {
+        if ($action === 'fromIdea' || $action === 'fromService') {
             return 'work_orders.create';
         }
 
@@ -176,6 +176,48 @@ final class WorkOrdersController extends AbstractEntityController
      * (fasi, squadra, cartelle, come "Nuovo progetto"), titolo e note
      * dall'idea; l'idea si collega al progetto e passa "in corso".
      */
+    /**
+     * "Avvia il progetto" dal servizio assegnato al cliente: nasce il
+     * progetto con il processo del servizio (fasi, squadra proposta, date
+     * chiave, cartelle), collegato al servizio. Se c'e' gia', apre quello.
+     */
+    public function fromServiceAction(): void
+    {
+        $service = $this->container->get(\App\Repository\CustomerServiceRepository::class)->find((int) $this->param('id'));
+        if ($service === null || $service->customerId === null) {
+            $this->json(['ok' => false, 'message' => 'Servizio non trovato.'], 404);
+
+            return;
+        }
+        $existing = $this->repository()->findByCustomerService((int) $service->id);
+        if ($existing !== null) {
+            $this->json(['ok' => true, 'open' => '/commesse/' . $existing->id, 'message' => "Il progetto di questo servizio c'e' gia'."]);
+
+            return;
+        }
+        $type = $service->serviceId !== null
+            ? $this->container->get(\App\Repository\WorkOrderTypeRepository::class)->findByService((int) $service->serviceId)
+            : null;
+        if ($type === null || $type->stage === 'non in uso') {
+            $this->json(['ok' => false, 'message' => 'Questo servizio non ha un processo di lavoro: definiscilo in Vendite > Servizi, scheda "Processo di lavoro".'], 422);
+
+            return;
+        }
+        $commercial = $this->container->get(\App\Work\ProcessService::class)->startsCommercial((int) $type->id);
+        $id = $this->repository()->insert([
+            'customer_id' => $service->customerId,
+            'work_order_type_id' => $type->id,
+            'customer_service_id' => $service->id,
+            'title' => mb_substr((string) ($service->title ?: $type->name), 0, 190),
+            'stage' => $commercial ? 'contatto' : 'da avviare',
+            'priority' => 'normale',
+            'start_date' => date('Y-m-d'),
+            'owner_user_id' => $this->container->get(\App\Service\AuthService::class)->currentUserId(),
+        ]);
+        $this->afterCreate($id);
+        $this->json(['ok' => true, 'open' => '/commesse/' . $id, 'message' => "Progetto avviato con il processo \u{ab}{$type->name}\u{bb}: la squadra ha ricevuto l'avviso."]);
+    }
+
     public function fromIdeaAction(): void
     {
         $note = $this->container->get(\App\Repository\CustomerNoteRepository::class)->find((int) $this->param('id'));

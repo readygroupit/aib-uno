@@ -607,6 +607,13 @@ a.acc-fact:hover,
     min-height: 30px;
 }
 
+.acc-service__actions {
+    display: inline-flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 6px;
+}
+
 .acc-profile__head > .acc-service__renewal {
     align-self: flex-start;
     margin-top: 0;

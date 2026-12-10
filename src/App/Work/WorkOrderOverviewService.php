@@ -392,6 +392,8 @@ final class WorkOrderOverviewService
             'recurring' => $task->recurrence,
             'who' => $who,
             'whoInitials' => $who !== null ? F::initials($who) : null,
+            'whoId' => $task->assignedUserId !== null ? (int) $task->assignedUserId : null,
+            'mine' => $task->assignedUserId !== null && (int) $task->assignedUserId === (int) $this->container->get(\App\Service\AuthService::class)->currentUserId(),
             'checklist' => $open && $checklist['total'] > 0 ? "{$checklist['done']}/{$checklist['total']}" : null,
             'context' => $context['label'] ?? null,
             'contextHref' => $context['href'] ?? null,

@@ -9,7 +9,7 @@ import { guideParts } from '../guide.js';
 // Una fase del processo: la riga da spuntare, chi la fa per ruolo e, se
 // tocca a chi guarda, i pulsanti (approva, rimanda indietro, non la facciamo).
 function processStep(s) {
-    const row = taskRow(s, { showContext: false });
+    const row = taskRow(s, { showContext: false, markMine: true });
     const extra = [
         s.roleLabel ? el('span', { className: 'wk-chip' }, [icon('user'), s.roleLabel]) : null,
         s.kind === 'approvazione' ? el('span', { className: 'wk-chip wk-chip--info' }, [icon('thumbs-up'), 'approvazione']) : null,
@@ -187,6 +187,55 @@ function hideDonePref() {
 // Le fasi del progetto (da spuntare nell'ordine), con ore e spese. Con
 // "Nascondi le fatte" (acceso di partenza) restano in vista solo quelle da
 // fare: un gruppo tutto fatto diventa una riga sola.
+// Chi lavora alle fasi, con quante ne ha ancora da fare: prima "io", poi gli altri.
+function stepPeople(steps) {
+    const people = [];
+    steps.forEach((s) => {
+        if (s.whoId === null || s.whoId === undefined) return;
+        let p = people.find((x) => x.id === s.whoId);
+        if (!p) {
+            p = { id: s.whoId, name: s.who || '', initials: s.whoInitials, mine: Boolean(s.mine), open: 0 };
+            people.push(p);
+        }
+        if (!s.done) p.open++;
+    });
+    return people.sort((a, b) => (b.mine - a.mine) || (b.open - a.open));
+}
+
+function whoFilterPref() {
+    try {
+        return window.localStorage.getItem('uno.steps.who') || 'all';
+    } catch (e) {
+        return 'all';
+    }
+}
+
+// "Tutte", "Le mie", e una per ogni persona: si vede subito cosa deve fare ognuno.
+function whoFilter(people, current, onPick) {
+    const me = people.find((p) => p.mine);
+    const options = [
+        { key: 'all', label: 'Tutte', badge: null },
+        me ? { key: String(me.id), label: 'Le mie', count: me.open, badge: el('span', { className: 'wk-who wk-who--me' }, ['Tu']) } : null,
+        ...people.filter((p) => !p.mine).map((p) => ({ key: String(p.id), label: p.name.split(' ')[0], title: p.name, count: p.open, badge: initialsBadge(p.initials, p.name) })),
+    ].filter(Boolean);
+    const buttons = options.map((o) => {
+        const b = el('button', { type: 'button', className: 'wk-filter__btn', title: o.title || o.label, 'aria-pressed': 'false' }, [
+            o.badge,
+            o.label,
+            o.count !== undefined ? el('span', { className: 'wk-filter__count' }, [String(o.count)]) : null,
+        ]);
+        b.addEventListener('click', () => onPick(o.key));
+        b.dataset.key = o.key;
+        return b;
+    });
+    const paint = (key) => buttons.forEach((b) => {
+        b.classList.toggle('is-active', b.dataset.key === key);
+        b.setAttribute('aria-pressed', b.dataset.key === key ? 'true' : 'false');
+    });
+    paint(current);
+    return { node: el('div', { className: 'wk-filter', role: 'group', 'aria-label': 'Di chi' }, buttons), paint };
+}
+
 function renderSteps(data) {
     const h = data.hours;
     const all = data.process ? data.process.steps : data.steps;
@@ -195,10 +244,38 @@ function renderSteps(data) {
     const sw = el('input', { type: 'checkbox', className: 'wo-switch__input', checked: hide ? 'checked' : null });
     const toggle = doneCount ? el('label', { className: 'wo-switch' }, [sw, el('span', { className: 'wo-switch__track', 'aria-hidden': 'true' }), `Nascondi le fatte (${doneCount})`]) : null;
     let section = null;
+    // Di chi: "Le mie" resta scelto anche negli altri progetti; una persona solo qui.
+    const people = stepPeople(all);
+    const me = people.find((p) => p.mine);
+    let who = whoFilterPref() === 'me' && me ? String(me.id) : 'all';
+    const empty = el('p', { className: 'acc-empty', hidden: '' });
+    const applyWho = () => {
+        if (!section) return;
+        section.querySelectorAll('.wk-task').forEach((row) => row.classList.toggle('wk-task--filtered', who !== 'all' && row.dataset.who !== who));
+        let visible = 0;
+        section.querySelectorAll('.wk-phase').forEach((phase) => {
+            const shown = Array.from(phase.querySelectorAll('.wk-task')).filter((row) => !row.classList.contains('wk-task--filtered') && !(hide && row.classList.contains('wk-task--done')));
+            phase.classList.toggle('is-filtered-out', who !== 'all' && shown.length === 0);
+            visible += shown.length;
+        });
+        if (!section.querySelector('.wk-phase')) {
+            visible = Array.from(section.querySelectorAll('.wk-task')).filter((row) => !row.classList.contains('wk-task--filtered') && !(hide && row.classList.contains('wk-task--done'))).length;
+        }
+        const person = people.find((p) => String(p.id) === who);
+        empty.hidden = who === 'all' || visible > 0;
+        empty.textContent = person ? (person.mine ? 'Non hai fasi da fare in questo progetto.' : `${person.name.split(' ')[0]} non ha fasi da fare in questo progetto.`) : '';
+    };
+    const filter = people.length > 1 || me ? whoFilter(people, who, (key) => {
+        who = key;
+        try { window.localStorage.setItem('uno.steps.who', me && key === String(me.id) ? 'me' : 'all'); } catch (e) { /* resta per questa pagina */ }
+        filter.paint(key);
+        applyWho();
+    }) : null;
     sw.addEventListener('change', () => {
         hide = sw.checked;
         try { window.localStorage.setItem('uno.steps.hideDone', hide ? '1' : '0'); } catch (e) { /* resta per questa pagina */ }
         if (section) section.classList.toggle('wo-hide-done', hide);
+        applyWho();
     });
     section = el('section', { className: 'card acc-section' + (hide && doneCount ? ' wo-hide-done' : '') }, [
         el('div', { className: 'acc-section__head' }, [
@@ -211,6 +288,8 @@ function renderSteps(data) {
                 el('a', { className: 'btn btn--ghost btn--small', href: data.addStepHref }, [icon('plus'), 'Fase']),
             ]),
         ]),
+        filter ? filter.node : null,
+        empty,
         data.process && data.process.hasPhases
             ? processSteps(data.process.steps)
             : data.steps.length
@@ -221,6 +300,7 @@ function renderSteps(data) {
             ? el('p', { className: 'acc-empty wo-all-done' }, [icon('check'), ' Tutte le fasi sono fatte. Spegni \u00abNascondi le fatte\u00bb per rivederle.'])
             : null,
     ]);
+    applyWho();
     return section;
 }
 

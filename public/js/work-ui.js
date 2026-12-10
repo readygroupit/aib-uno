@@ -82,7 +82,7 @@ export function actionsRow(actions) {
  * Un'attivita': il cerchio per spuntarla, il titolo, a cosa appartiene,
  * quando, chi, quanto. Spuntata resta visibile, barrata, fino al giorno dopo.
  */
-export function taskRow(item, { showContext = true, showWho = true } = {}) {
+export function taskRow(item, { showContext = true, showWho = true, markMine = false } = {}) {
     // Una fase con dati da inserire (data, risposte, squadra...) non si
     // spunta da qui: il clic apre la fase, dove si fa quello che serve.
     const opens = Boolean(item.openHref && !item.done);
@@ -110,16 +110,21 @@ export function taskRow(item, { showContext = true, showWho = true } = {}) {
         item.priority === 'alta' && !item.done ? el('span', { className: 'wk-chip wk-chip--danger' }, ['priorita alta']) : null,
     ].filter(Boolean);
 
-    return el('div', { className: 'wk-task' + (item.done ? ' wk-task--done' : '') + (item.isNext ? ' wk-task--next' : '') }, [
+    const mine = markMine && item.mine;
+    const nextLabel = item.mine ? 'Ora tocca a te' : (item.who ? `Ora tocca a ${item.who.split(' ')[0]}` : 'Ora tocca a questa');
+    return el('div', {
+        className: 'wk-task' + (item.done ? ' wk-task--done' : '') + (item.isNext ? ' wk-task--next' : '') + (mine && !item.done ? ' wk-task--mine' : ''),
+        'data-who': item.whoId !== null && item.whoId !== undefined ? String(item.whoId) : '',
+    }, [
         check,
         el('div', { className: 'wk-task__body' }, [
             el('div', { className: 'wk-task__top' }, [
+                item.isNext ? el('span', { className: 'wk-next-flag' }, [icon('arrow-right'), nextLabel]) : null,
                 el('a', { className: 'wk-task__title', href: item.href }, [item.title]),
-                item.isNext ? el('span', { className: 'badge badge--accent' }, ['ora tocca a questa']) : null,
             ]),
             showContext && item.context ? el('a', { className: 'wk-task__context', href: item.contextHref }, [item.context]) : null,
             chips.length ? el('div', { className: 'wk-task__chips' }, chips) : null,
         ]),
-        showWho ? initialsBadge(item.whoInitials, item.who) : null,
+        showWho ? (mine ? el('span', { className: 'wk-who wk-who--me', title: item.who || 'Tu' }, ['Tu']) : initialsBadge(item.whoInitials, item.who)) : null,
     ]);
 }

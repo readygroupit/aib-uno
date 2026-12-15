@@ -68,6 +68,7 @@ final class QuoteService
         foreach ($this->lines->findByQuote($quoteId) as $line) {
             if ($line->isRecurring()) {
                 $yearly += $line->amount() * (self::PERIOD_PER_YEAR[$line->recurrence] ?? 1);
+                $oneOff += $line->setupAmount();
             } else {
                 $oneOff += $line->amount();
             }
@@ -205,7 +206,7 @@ final class QuoteService
             case 'accettato':
                 $created = $this->accept($quoteId, trim($text) !== '' ? trim($text) . ', segnato da ' . $this->userName($userId) : 'segnato da ' . $this->userName($userId));
 
-                return 'Accettato: ' . ($created === 1 ? 'creato 1 servizio venduto' : "creati {$created} servizi venduti") . ' con le scadenze.';
+                return 'Accettato: ' . ($created === 1 ? '1 servizio venduto' : "{$created} servizi venduti") . ' con le scadenze.';
             case 'rifiutato':
                 $this->quotes->update($quoteId, ['stage' => 'rifiutato', 'rejected_reason' => trim($text) !== '' ? mb_substr(trim($text), 0, 255) : null]);
 
@@ -235,20 +236,24 @@ final class QuoteService
         $factor = 1 - (float) $quote->discountPercent / 100;
         $method = $customer instanceof Customer && $customer->preferredPaymentMethod ? $customer->preferredPaymentMethod : 'bonifico';
 
+        $commessa = $this->container->get(\App\Work\CommessaService::class);
+        $used = [];
         $created = 0;
         foreach ($this->lines->findByQuote($quoteId) as $line) {
             if ($line->customerServiceId !== null) {
                 continue;
             }
             $service = $line->serviceId !== null ? $catalog->find((int) $line->serviceId) : null;
-            $id = $sold->insert([
+            $data = [
                 'customer_id' => $quote->customerId,
                 'service_id' => $line->serviceId,
+                'element_ids' => $line->elementIds,
                 'title' => $line->description,
                 'stage' => 'attivo',
                 'billing_type' => $line->billingType ?: 'una tantum',
                 'recurrence' => $line->isRecurring() ? ($line->recurrence ?: 'annuale') : null,
                 'price' => round($line->amount() * $factor, 2),
+                'setup_price' => $line->setupAmount() > 0 ? round($line->setupAmount() * $factor, 2) : null,
                 'cost_price' => $service?->costPrice,
                 'supplier_customer_id' => $service?->supplierCustomerId,
                 'start_date' => $line->startDate ?: date('Y-m-d'),
@@ -259,8 +264,21 @@ final class QuoteService
                 'installments_count' => $line->installmentsCount,
                 'payment_method' => $method,
                 'notes' => 'Dal preventivo ' . $quote->quoteNumber,
-            ]);
-            $plans->createInitialPlan($id);
+            ];
+            // Il progetto e' nato da un servizio gia' assegnato al cliente: si conferma quello, non se ne crea un altro.
+            $existing = $commessa->serviceForLine($quote, $line);
+            if ($existing !== null && !in_array((int) $existing->id, $used, true)) {
+                $id = (int) $existing->id;
+                if (!$commessa->isBilled($id)) {
+                    $data['notes'] = trim((string) $existing->notes . "\n" . $data['notes']);
+                    $sold->update($id, array_diff_key($data, ['customer_id' => 1, 'payment_method' => 1]) + ['renewal_date' => null]);
+                    $plans->rebuildPlan($id);
+                }
+            } else {
+                $id = $sold->insert($data);
+                $plans->createInitialPlan($id);
+            }
+            $used[] = $id;
             $this->lines->update((int) $line->id, ['customer_service_id' => $id]);
             $created++;
         }

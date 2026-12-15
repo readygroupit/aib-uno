@@ -43,6 +43,14 @@ return [
                     'autocomplete' => ['source' => '/riferimenti/services/cerca'],
                     'help' => 'Scegliendolo si compilano prezzo e rinnovo dal listino. Si puo\' lasciare vuoto per un lavoro su misura.',
                 ],
+                // Cosa ha scelto il cliente tra gli elementi del servizio (App\Work\ServiceElements).
+                'element_ids' => [
+                    'sql' => 'VARCHAR(255)',
+                    'label' => 'Elementi del servizio',
+                    'input' => 'service-elements',
+                    'width' => 'full',
+                    'help' => "Spunta quello che vuole il cliente: l'importo si calcola dai prezzi degli elementi e si puo' cambiare a mano.",
+                ],
                 'title' => [
                     'sql' => 'VARCHAR(190)',
                     'label' => 'Descrizione',
@@ -59,20 +67,21 @@ return [
                     'sql' => 'VARCHAR(20)',
                     'label' => 'Stato',
                     'base' => true,
-                    'options' => ['attivo', 'sospeso', 'disdetto', 'concluso'],
+                    'options' => ['in preventivo', 'attivo', 'sospeso', 'disdetto', 'concluso'],
+                    'help' => "In preventivo: il cliente non ha ancora accettato. Le scadenze dei pagamenti nascono quando diventa attivo.",
                 ],
                 'billing_type' => [
                     'sql' => 'VARCHAR(20)',
                     'label' => 'Come si paga',
                     'base' => true,
-                    'options' => ['una tantum', 'ricorrente'],
+                    'options' => ['una tantum', 'ricorrente', 'entrambi'],
                 ],
                 'recurrence' => [
                     'sql' => 'VARCHAR(20)',
                     'label' => 'Ogni quanto si rinnova',
                     'defaultRequired' => true,
                     'options' => ['mensile', 'trimestrale', 'semestrale', 'annuale'],
-                    'showIf' => ['field' => 'billing_type', 'in' => ['ricorrente']],
+                    'showIf' => ['field' => 'billing_type', 'in' => ['ricorrente', 'entrambi']],
                 ],
                 'price' => [
                     'sql' => 'DECIMAL(10,2)',
@@ -81,6 +90,15 @@ return [
                     'format' => 'decimal',
                     'formatOptions' => ['precision' => 2],
                     'help' => 'Per un servizio ricorrente: quanto costa ogni periodo (un mese, un anno...).',
+                ],
+                'setup_price' => [
+                    'required' => true,
+                    'sql' => 'DECIMAL(10,2)',
+                    'label' => 'Una tantum all\'avvio',
+                    'format' => 'decimal',
+                    'formatOptions' => ['precision' => 2],
+                    'showIf' => ['field' => 'billing_type', 'in' => ['entrambi']],
+                    'help' => "La parte che si paga una volta sola (es. la realizzazione); il prezzo e' il canone di ogni periodo.",
                 ],
                 'cost_price' => [
                     'sql' => 'DECIMAL(10,2)',
@@ -100,7 +118,7 @@ return [
                     'label' => 'Prossimo rinnovo',
                     'defaultRequired' => true,
                     'format' => 'date',
-                    'showIf' => ['field' => 'billing_type', 'in' => ['ricorrente']],
+                    'showIf' => ['field' => 'billing_type', 'in' => ['ricorrente', 'entrambi']],
                     'help' => 'Se lo lasci vuoto si calcola dalla data di inizio.',
                 ],
                 'end_date' => [
@@ -115,7 +133,7 @@ return [
                     'label' => 'Rinnovo automatico',
                     'defaultRequired' => true,
                     'format' => 'boolean',
-                    'showIf' => ['field' => 'billing_type', 'in' => ['ricorrente']],
+                    'showIf' => ['field' => 'billing_type', 'in' => ['ricorrente', 'entrambi']],
                     'help' => 'Alla scadenza si rinnova da solo, dopo il preavviso al cliente.',
                 ],
                 'notice_days' => [
@@ -123,7 +141,7 @@ return [
                     'label' => 'Preavviso (giorni)',
                     'defaultRequired' => true,
                     'format' => 'integer',
-                    'showIf' => ['field' => 'billing_type', 'in' => ['ricorrente']],
+                    'showIf' => ['field' => 'billing_type', 'in' => ['ricorrente', 'entrambi']],
                     'help' => 'Quanti giorni prima del rinnovo avvisare il cliente.',
                 ],
                 'payment_plan' => [
@@ -206,7 +224,7 @@ return [
                             [
                                 'title' => 'Servizio',
                                 'area' => 'main',
-                                'fields' => ['customer_id', 'service_id', 'title', 'reference', 'stage', 'end_date'],
+                                'fields' => ['customer_id', 'service_id', 'element_ids', 'title', 'reference', 'stage', 'end_date'],
                             ],
                             [
                                 'title' => 'Durata e rinnovo',
@@ -216,7 +234,7 @@ return [
                             [
                                 'title' => 'Importi',
                                 'area' => 'sidebar',
-                                'fields' => ['price', 'cost_price', 'supplier_customer_id'],
+                                'fields' => ['price', 'setup_price', 'cost_price', 'supplier_customer_id'],
                             ],
                             [
                                 'title' => 'Pagamento',

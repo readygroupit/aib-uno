@@ -322,6 +322,7 @@ final class AccountOverviewService
             if (!$service->isRecurring()) {
                 $oneOff += (float) $service->price;
             }
+            $oneOff += $service->setupAmount();
         }
 
         $nextRenewal = $this->nextRenewal($active);
@@ -347,6 +348,19 @@ final class AccountOverviewService
         if ($relationshipKey === 'intermediario') {
             $buckets[] = 'intermediari';
         }
+        // Da seguire: quando risentirlo, chi non e' ancora cliente, da dove arriva.
+        $followed = $customer->commercialStage !== 'ex cliente' && in_array($relationshipKey, ['cliente', ''], true);
+        $recontact = $followed && $customer->nextContactDate !== null && $customer->nextContactDate <= $this->today;
+        if ($recontact) {
+            $buckets[] = 'risentire';
+        }
+        if (in_array($customer->commercialStage, ['potenziale', 'in trattativa'], true)) {
+            $buckets[] = 'potenziali';
+        }
+        $status = $this->status($open, $nextRenewal, $openInstallments, count($active), $relationshipKey);
+        if ($recontact && in_array($status['tone'], ['neutral', 'success'], true)) {
+            $status = ['label' => 'Da risentire', 'caption' => $customer->nextContactNote ?: F::relativeDays($customer->nextContactDate, $this->today), 'tone' => 'warning', 'icon' => 'phone'];
+        }
         if (in_array($relationshipKey, ['fornitore', 'collaboratore', 'influencer'], true)) {
             $buckets[] = 'fornitori';
         }
@@ -362,7 +376,7 @@ final class AccountOverviewService
             'name' => $name,
             'initials' => F::initials($name),
             'subtitle' => implode(' · ', $subtitleParts) ?: ($customer->email ?? ''),
-            'searchText' => mb_strtolower(implode(' ', array_filter([$name, $customer->firstName, $customer->lastName, $customer->email, $customer->sector, $customer->vatNumber]))),
+            'searchText' => mb_strtolower(implode(' ', array_filter([$name, $customer->firstName, $customer->lastName, $customer->email, $customer->sector, $customer->vatNumber, $customer->origin, $customer->contactChannel, $customer->originNote]))),
             'relationshipKey' => $relationshipKey,
             'relationship' => self::RELATIONSHIP_LABELS[$relationshipKey] ?? ucfirst($relationshipKey),
             'isKey' => $customer->importance === 'chiave',
@@ -379,7 +393,7 @@ final class AccountOverviewService
             'overdueAmount' => $overdue,
             'openAmount' => $openAmount,
             'payment' => $this->paymentState($open),
-            'status' => $this->status($open, $nextRenewal, $openInstallments, count($active), $relationshipKey),
+            'status' => $status,
             'buckets' => $buckets,
             'referralCount' => $referralCount,
             'detail' => [
@@ -399,10 +413,30 @@ final class AccountOverviewService
                 'referralCount' => $referralCount,
                 'suggestion' => $this->suggestion($customer, $active, $openInstallments, $decisionMaker),
                 'newServiceHref' => $this->services !== null ? '/servizi-clienti/nuovo?customer_id=' . $id : null,
+                'origin' => self::originLabel($customer),
+                'nextContact' => $followed && $customer->nextContactDate !== null
+                    ? ['when' => F::shortDate($customer->nextContactDate, $this->today), 'note' => $customer->nextContactNote, 'late' => $recontact]
+                    : null,
+                'contactHref' => '/clienti/contatti/nuovo?customer_id=' . $id,
                 'email' => $customer->email,
                 'phone' => $customer->mobilePhone ?: $customer->phone,
             ],
         ];
+    }
+
+    /** Da dove arriva e come, in una riga: "passaparola, per telefono · visto alla fiera". */
+    public static function originLabel(Customer $customer): ?string
+    {
+        $channel = $customer->contactChannel;
+        $how = match ($channel) {
+            null, '' => null,
+            'altro' => null,
+            'di persona' => 'di persona',
+            default => 'via ' . $channel,
+        };
+        $head = implode(', ', array_filter([$customer->origin, $how]));
+
+        return implode(' · ', array_filter([$head, $customer->originNote])) ?: null;
     }
 
     /** @param CustomerService[] $active */
@@ -577,9 +611,11 @@ final class AccountOverviewService
                 'attivo' => 'success',
                 'sospeso' => 'warning',
                 'disdetto' => 'danger',
+                \App\Work\CommessaService::IN_QUOTE => 'info',
                 default => 'neutral',
             },
-            'kind' => $service->isRecurring() ? 'Ricorrente ' . $service->recurrence : 'Una tantum',
+            'kind' => ($service->billingType === 'entrambi' ? 'Una tantum + canone ' . $service->recurrence : ($service->isRecurring() ? 'Ricorrente ' . $service->recurrence : 'Una tantum')),
+            'elements' => $this->container->get(\App\Work\ServiceElements::class)->labels($service->serviceId !== null ? (int) $service->serviceId : null, $service->elementIds),
             'price' => $this->priceLabel($service),
             'plan' => $this->planLabel($service),
             'since' => $service->startDate !== null ? 'dal ' . F::shortDate($service->startDate, $this->today) : null,
@@ -629,13 +665,13 @@ final class AccountOverviewService
             default => '',
         };
 
-        return F::euro((float) $service->price) . ($service->isRecurring() ? $suffix : '');
+        return ($service->setupAmount() > 0 ? F::euro($service->setupAmount()) . ' + ' : '') . F::euro((float) $service->price) . ($service->isRecurring() ? $suffix : '');
     }
 
     private function planLabel(CustomerService $service): string
     {
         $method = $service->paymentMethod !== null ? ' · ' . $service->paymentMethod : '';
-        if ($service->isRecurring() && $service->recurrence === 'mensile') {
+        if ($service->isRecurring() && $service->recurrence === 'mensile' && $service->setupAmount() <= 0) {
             return 'ogni mese' . $method;
         }
 

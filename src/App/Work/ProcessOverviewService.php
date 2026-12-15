@@ -73,6 +73,7 @@ final class ProcessOverviewService
             $task = $tasks[(int) $item['id']] ?? null;
             $step = $task instanceof Task && $task->sourceStepId !== null ? ($modelSteps[(int) $task->sourceStepId] ?? null) : null;
             $item['phase'] = $step?->phase;
+            $item['area'] = $step !== null ? ($step->area ?: 'lavoro') : 'lavoro';
             $item['roleLabel'] = $step !== null && $step->roleId !== null ? ($roles[(int) $step->roleId]->label ?? null) : null;
             $item['kind'] = $step?->kind;
             $item['optional'] = $step !== null && (int) $step->isOptional === 1;
@@ -97,6 +98,8 @@ final class ProcessOverviewService
 
         return [
             'steps' => $decorated,
+            // Commessa (richiesta, preventivo, consegna) e processo di lavoro: si vedono separati se ci sono entrambi.
+            'hasAreas' => count(array_unique(array_column($decorated, 'area'))) > 1,
             'hasPhases' => array_filter($decorated, static fn (array $i) => $i['phase'] !== null) !== [],
             'team' => $this->team($order, $roles, $users, $avatars),
             'milestones' => $this->milestones($order),

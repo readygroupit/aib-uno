@@ -553,11 +553,13 @@
 
 .claim-detail__actions {
     display: flex;
+    flex-wrap: wrap;
     gap: 8px;
 }
 
 .claim-detail__actions .btn {
-    flex: 1;
+    flex: 1 1 auto;
+    white-space: nowrap;
 }
 
 /* --- Timeline percorso pratica: righe impilate con un semplice gap (non

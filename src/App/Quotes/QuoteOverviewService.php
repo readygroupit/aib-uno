@@ -162,10 +162,11 @@ final class QuoteOverviewService
             'description' => (string) $line->description,
             'details' => $line->details,
             'quantity' => $qty != 1 ? rtrim(rtrim(number_format($qty, 2, ',', ''), '0'), ',') . ' x ' . F::euro((float) $line->unitPrice) : null,
-            'amount' => F::euro($line->amount()) . ($line->isRecurring() ? ' ' . (self::PERIOD_LABELS[$line->recurrence] ?? '') : ''),
+            'amount' => ($line->setupAmount() > 0 ? F::euro($line->setupAmount()) . ' + ' : '') . F::euro($line->amount()) . ($line->isRecurring() ? ' ' . (self::PERIOD_LABELS[$line->recurrence] ?? '') : ''),
             // Per la stampa: quantita' e prezzo a se'.
             'qty' => rtrim(rtrim(number_format($qty, 2, ',', ''), '0'), ','),
             'unitPrice' => F::euro((float) $line->unitPrice),
+            'setup' => $line->setupAmount() > 0 ? F::euro((float) $line->setupPrice) . " all'avvio" : null,
             'period' => $line->isRecurring() ? (self::PERIOD_LABELS[$line->recurrence] ?? null) : null,
             'plan' => $line->paymentPlan && $line->paymentPlan !== 'unica soluzione'
                 ? ($line->paymentPlan === 'rate' ? ($line->installmentsCount ?: 1) . ' rate' : 'acconto ' . rtrim(rtrim(number_format((float) ($line->depositPercent ?? 50), 2, ',', ''), '0'), ',') . '% e saldo')

@@ -32,7 +32,7 @@ final class EditWorkOrderTypeDeliverableTool extends AbstractProcessChildTool
 
     protected function formTitle(bool $isNew): string
     {
-        return $isNew ? 'Cosa si consegna' : 'Cosa si consegna';
+        return $isNew ? 'Nuovo elemento del servizio' : 'Elemento del servizio';
     }
 
     protected function hiddenFields(): array

@@ -570,7 +570,7 @@ abstract class AbstractEditEntityTool implements PromptToolInterface
                     isset($definition['autocomplete']) => 'autocomplete',
                     isset($definition['options']) => 'select',
                     $format === 'boolean' => 'toggle',
-                    ($definition['input'] ?? null) === 'textarea' => 'textarea',
+                    in_array($definition['input'] ?? null, ['textarea', 'service-elements'], true) => $definition['input'],
                     default => null,
                 },
                 'autocompleteSource' => $definition['autocomplete']['source'] ?? null,

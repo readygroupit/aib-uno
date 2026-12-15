@@ -135,6 +135,7 @@ final class WorkOrderOverviewService
         return [
             'card' => $card,
             'steps' => array_map(fn (Task $t) => $this->taskItem($t, [], [], $next !== null && $t->id === $next->id, $effective[(int) $t->id] ?? null), $tasks),
+            'commessa' => $this->service !== null ? $this->container->get(CommessaService::class)->track($order, $tasks) : [],
             'hours' => [
                 'estimated' => self::duration($estimated),
                 'actual' => $actual > 0 ? self::duration($actual) : null,

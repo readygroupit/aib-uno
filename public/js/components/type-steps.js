@@ -24,12 +24,29 @@ function stepItem(s) {
                 s.waits ? el('span', { className: 'wk-chip wk-chip--warning' }, [icon('clock'), 'aspetta il cliente']) : null,
                 s.repeatable ? el('span', { className: 'wk-chip' }, [icon('arrows-rotate'), 'si ripete']) : null,
                 s.optional ? el('span', { className: 'wk-chip' }, ['facoltativa']) : null,
+                s.onlyIf ? el('span', { className: 'wk-chip wk-chip--info' }, [icon('box-open'), `solo con: ${s.onlyIf}`]) : null,
             ].filter(Boolean)),
         ]),
     ]);
 }
 
+// Con fasi della commessa e fasi del lavoro, due blocchi separati.
 function stepsList(steps) {
+    const areas = [['commessa', 'Commessa'], ['lavoro', 'Processo di lavoro']]
+        .map(([key, title]) => ({ title, key, items: steps.filter((s) => (s.area || 'lavoro') === key) }))
+        .filter((a) => a.items.length);
+    if (areas.length < 2) return phaseList(steps);
+    return el('div', { className: 'wk-areas' }, areas.map((a) => el('div', { className: `wk-area wk-area--${a.key}` }, [
+        el('div', { className: 'wk-area__head' }, [
+            el('span', { className: 'wk-area__icon', 'aria-hidden': 'true' }, [icon(a.key === 'commessa' ? 'file-invoice' : 'route')]),
+            el('h3', { className: 'wk-area__title' }, [a.title]),
+            el('span', { className: 'wk-phase__count' }, [String(a.items.length)]),
+        ]),
+        phaseList(a.items),
+    ])));
+}
+
+function phaseList(steps) {
     if (!steps.some((s) => s.phase)) {
         return el('ol', { className: 'wk-type-steps' }, steps.map(stepItem));
     }
@@ -213,16 +230,19 @@ function renderTypeSteps(data) {
     if (data.addDeliverableHref) {
         parts.push(timelinePart({
             key: 'deliverables',
-            title: 'Cosa si consegna',
+            title: 'Elementi del servizio',
             count: deliverables.length,
-            summary: deliverables.length ? deliverables.map((d) => d.label).join(', ') : 'nessuna voce',
+            summary: deliverables.length ? deliverables.map((d) => d.label).join(', ') : 'nessun elemento',
             description: intros.deliverables,
             guide: guides.deliverables,
             addHref: data.addDeliverableHref,
-            addLabel: 'Voce',
-            body: simpleList(deliverables, 'Nessuna voce.', data.addDeliverableHref, (d) => el('a', { className: 'wk-type-step', href: d.href }, [
+            addLabel: 'Elemento',
+            body: simpleList(deliverables, 'Nessun elemento: il servizio si vende tutto intero.', data.addDeliverableHref, (d) => el('a', { className: 'wk-type-step', href: d.href }, [
                 el('span', { className: 'wk-type-step__title' }, [d.label]),
-                el('span', { className: 'wk-task__chips' }, [el('span', { className: 'wk-chip' + (d.always ? ' wk-chip--success' : '') }, [d.always ? 'sempre' : 'se venduto'])]),
+                el('span', { className: 'wk-task__chips' }, [
+                    el('span', { className: 'wk-chip' + (d.always ? ' wk-chip--success' : '') }, [d.always ? 'obbligatorio' : (d.preselected ? 'a scelta, gia\' spuntato' : 'a scelta')]),
+                    el('span', { className: 'wk-chip' + (d.price ? '' : ' wk-chip--warning') }, [icon('euro-sign'), d.price || 'senza prezzo']),
+                ]),
             ])),
         }));
     }

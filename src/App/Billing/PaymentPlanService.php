@@ -60,7 +60,8 @@ final class PaymentPlanService
     public function createInitialPlan(int $customerServiceId): int
     {
         $service = $this->services->find($customerServiceId);
-        if (!$service instanceof CustomerService || $service->startDate === null) {
+        // Il cliente non ha ancora accettato: niente da incassare.
+        if (!$service instanceof CustomerService || $service->startDate === null || $service->stage === \App\Work\CommessaService::IN_QUOTE) {
             return 0;
         }
 
@@ -164,6 +165,17 @@ final class PaymentPlanService
         $periodEnd = $service->isRecurring() ? date('Y-m-d', strtotime(self::addMonths($periodStart, $months) . ' -1 day')) : null;
         $price = round((float) $service->price, 2);
         $plan = $service->isRecurring() && $months === 1 ? 'unica soluzione' : ($service->paymentPlan ?? 'unica soluzione');
+        // Una tantum + canone: acconto, saldo e rate valgono per la parte all'avvio; il canone si paga a periodo.
+        $setup = $service->setupAmount();
+        $setupRows = [];
+        if ($setup > 0) {
+            $setupRows = $isRenewal ? [] : match ($plan = $service->paymentPlan ?? 'unica soluzione') {
+                'acconto e saldo' => $this->depositAndBalance($service, $periodStart, $setup),
+                'rate' => $this->monthlyInstallments($service, $periodStart, $setup),
+                default => [['kind' => 'unica soluzione', 'label' => 'avvio', 'due' => $periodStart, 'amount' => $setup]],
+            };
+            $plan = 'unica soluzione';
+        }
         $title = (string) $service->title;
         $periodLabel = $service->isRecurring() ? ' (' . self::periodLabel($periodStart, $months) . ')' : '';
 
@@ -180,22 +192,23 @@ final class PaymentPlanService
             ]],
         };
 
-        foreach ($rows as $row) {
+        foreach ([...array_map(static fn (array $r) => $r + ['setup' => true], $setupRows), ...$rows] as $row) {
+            $inPeriod = $service->isRecurring() && !isset($row['setup']);
             $this->installments->insert([
                 'customer_id' => $service->customerId,
                 'customer_service_id' => $service->id,
                 'kind' => $row['kind'],
-                'description' => $title . ($row['label'] !== null ? ' - ' . $row['label'] : '') . $periodLabel,
+                'description' => $title . ($row['label'] !== null ? ' - ' . $row['label'] : '') . ($inPeriod ? $periodLabel : ''),
                 'due_date' => $row['due'],
                 'amount' => number_format($row['amount'], 2, '.', ''),
                 'stage' => 'da incassare',
                 'payment_method' => $service->paymentMethod,
-                'period_start' => $service->isRecurring() ? $periodStart : null,
-                'period_end' => $periodEnd,
+                'period_start' => $inPeriod ? $periodStart : null,
+                'period_end' => $inPeriod ? $periodEnd : null,
             ]);
         }
 
-        return count($rows);
+        return count($rows) + count($setupRows);
     }
 
     /** @return list<array{kind:string,label:?string,due:string,amount:float}> */

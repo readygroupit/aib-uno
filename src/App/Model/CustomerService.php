@@ -13,6 +13,8 @@ final class CustomerService extends AbstractModel
     public ?string $billingType = null;
     public ?string $recurrence = null;
     public ?string $price = null;
+    public ?string $setupPrice = null;
+    public ?string $elementIds = null;
     public ?string $costPrice = null;
     public ?string $startDate = null;
     public ?string $renewalDate = null;
@@ -33,6 +35,12 @@ final class CustomerService extends AbstractModel
 
     public function isRecurring(): bool
     {
-        return $this->billingType === 'ricorrente';
+        return in_array($this->billingType, ['ricorrente', 'entrambi'], true);
+    }
+
+    /** La parte che si paga una volta sola, quando c'e' anche un canone ("entrambi"). */
+    public function setupAmount(): float
+    {
+        return $this->billingType === 'entrambi' ? round((float) $this->setupPrice, 2) : 0.0;
     }
 }

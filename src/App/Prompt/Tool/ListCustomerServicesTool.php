@@ -30,7 +30,7 @@ final class ListCustomerServicesTool extends AbstractListEntityTool
         return array_map(static function (array $row) use ($names, $today) {
             $row['customer'] = $names[(int) ($row['customerId'] ?? 0)] ?? '';
             $row['stage'] = ucfirst((string) ($row['stage'] ?? ''));
-            $row['recurrence'] = ($row['billingType'] ?? null) === 'ricorrente' ? ucfirst((string) $row['recurrence']) : 'Una tantum';
+            $row['recurrence'] = in_array($row['billingType'] ?? null, ['ricorrente', 'entrambi'], true) ? ucfirst((string) $row['recurrence']) . ($row['billingType'] === 'entrambi' ? ' + una tantum' : '') : 'Una tantum';
             $row['price'] = F::euro((float) ($row['price'] ?? 0));
             $row['renewalDate'] = !empty($row['renewalDate']) ? F::shortDate($row['renewalDate'], $today) : '';
 
@@ -80,7 +80,7 @@ final class ListCustomerServicesTool extends AbstractListEntityTool
 
     protected function orderBy(): string
     {
-        return "FIELD(stage, 'attivo', 'sospeso', 'disdetto', 'concluso'), renewal_date IS NULL, renewal_date, id DESC";
+        return "FIELD(stage, 'in preventivo', 'attivo', 'sospeso', 'disdetto', 'concluso'), renewal_date IS NULL, renewal_date, id DESC";
     }
 
     protected function perPage(): int

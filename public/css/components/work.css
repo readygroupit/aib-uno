@@ -1472,3 +1472,301 @@
     border-color: var(--color-teal);
     outline: none;
 }
+
+/* La linea della commessa in testa al progetto. */
+.cm-track {
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: var(--hairline);
+}
+
+.cm-track__head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 10px;
+}
+
+.cm-track__title {
+    font-family: var(--font-heading);
+    font-weight: 600;
+    font-size: 14px;
+    color: var(--color-petrol);
+}
+
+.cm-track__list {
+    display: flex;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.cm-step {
+    position: relative;
+    flex: 1 1 0;
+    min-width: 0;
+    padding-right: 10px;
+}
+
+.cm-step::before {
+    content: "";
+    position: absolute;
+    top: 10px;
+    left: 22px;
+    right: 0;
+    height: 2px;
+    background: rgba(18, 51, 63, 0.14);
+}
+
+.cm-step:last-child::before {
+    display: none;
+}
+
+.cm-step.is-done::before {
+    background: var(--color-moss);
+}
+
+.cm-step__body {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    color: inherit;
+    text-decoration: none;
+}
+
+.cm-step__dot {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    margin-bottom: 4px;
+    border: 2px solid rgba(18, 51, 63, 0.22);
+    border-radius: 50%;
+    background: #fff;
+    color: #fff;
+}
+
+.cm-step__dot svg {
+    width: 11px;
+    height: 11px;
+    fill: currentColor;
+}
+
+.cm-step.is-done .cm-step__dot {
+    border-color: var(--color-moss);
+    background: var(--color-moss);
+}
+
+.cm-step.is-current .cm-step__dot {
+    border-color: var(--color-brass);
+    box-shadow: 0 0 0 3px rgba(185, 147, 51, 0.2);
+}
+
+.cm-step.is-late .cm-step__dot {
+    border-color: var(--color-danger);
+}
+
+.cm-step__label {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--color-petrol);
+}
+
+.cm-step.is-todo .cm-step__label {
+    color: rgba(18, 51, 63, 0.62);
+}
+
+.cm-step__text {
+    font-size: 12px;
+    line-height: 1.35;
+    color: rgba(18, 51, 63, 0.66);
+    overflow-wrap: anywhere;
+}
+
+.cm-step.is-late .cm-step__text {
+    color: var(--color-danger);
+}
+
+a.cm-step__body:hover .cm-step__label,
+a.cm-step__body:focus-visible .cm-step__label {
+    text-decoration: underline;
+}
+
+@media (max-width: 720px) {
+    .cm-track__list {
+        flex-direction: column;
+        gap: 10px;
+    }
+
+    .cm-step::before {
+        top: 22px;
+        bottom: -10px;
+        left: 10px;
+        right: auto;
+        width: 2px;
+        height: auto;
+    }
+
+    .cm-step__body {
+        padding-left: 32px;
+    }
+
+    .cm-step__dot {
+        position: absolute;
+        top: 0;
+        left: 0;
+    }
+}
+
+/* Commessa e processo di lavoro, due blocchi distinti. */
+.wk-areas {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+}
+
+.wk-area.is-filtered-out {
+    display: none;
+}
+
+.wk-area__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    margin-bottom: 10px;
+    padding: 8px 12px;
+    border-radius: var(--radius-sm);
+    background: rgba(95, 138, 134, 0.12);
+}
+
+.wk-area--commessa > .wk-area__head {
+    background: rgba(185, 147, 51, 0.12);
+}
+
+.wk-area__icon {
+    display: inline-flex;
+    color: var(--color-teal-dark);
+}
+
+.wk-area--commessa .wk-area__icon {
+    color: var(--color-brass);
+}
+
+.wk-area__icon svg {
+    width: 15px;
+    height: 15px;
+    fill: currentColor;
+}
+
+.wk-area__title {
+    margin: 0;
+    font-family: var(--font-heading);
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--color-petrol);
+}
+
+.wk-area__text {
+    flex: 1 1 auto;
+    font-size: 12.5px;
+    color: rgba(18, 51, 63, 0.66);
+}
+
+.wk-area__head .wk-phase__count {
+    margin-left: auto;
+}
+
+/* Gli elementi di un servizio da spuntare nel form di vendita. */
+.svc-elements {
+    display: flex;
+    flex-direction: column;
+    border: var(--hairline);
+    border-radius: var(--radius-sm);
+    background: #fff;
+}
+
+.svc-elements:empty {
+    display: none;
+}
+
+.svc-element {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 9px 12px;
+    border-bottom: var(--hairline);
+    cursor: pointer;
+}
+
+.svc-element.is-required {
+    cursor: default;
+}
+
+.svc-element.is-on {
+    background: rgba(95, 138, 134, 0.08);
+}
+
+.svc-element__input {
+    flex-shrink: 0;
+    width: 16px;
+    height: 16px;
+    margin: 2px 0 0;
+    accent-color: var(--color-teal-dark);
+}
+
+.svc-element__text {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.svc-element__name {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--color-petrol);
+}
+
+.svc-element__tag {
+    margin-left: 6px;
+    font-size: 12px;
+    font-weight: 500;
+    color: rgba(18, 51, 63, 0.66);
+}
+
+.svc-element__desc {
+    font-size: 12.5px;
+    line-height: 1.4;
+    color: rgba(18, 51, 63, 0.66);
+}
+
+.svc-element__price {
+    flex-shrink: 0;
+    font-size: 13.5px;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-petrol);
+}
+
+.svc-elements__foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 12px;
+    padding: 8px 12px;
+}
+
+.svc-elements__total {
+    margin-left: auto;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--color-petrol);
+}
+
+.svc-elements__missing {
+    flex-basis: 100%;
+    font-size: 12.5px;
+    color: var(--color-danger);
+}

@@ -90,6 +90,20 @@ function detailPanel(row, showBilling, onClose) {
     const suggestion = suggestionBox(d.suggestion);
     if (suggestion) panel.appendChild(suggestion);
 
+    // Quando risentirlo e da dove arriva: per chi segue i contatti.
+    if (d.nextContact || d.origin) {
+        panel.appendChild(el('div', { className: 'acc-lines' }, [
+            d.nextContact ? el('div', { className: 'acc-line acc-line--static' }, [
+                el('span', { className: 'acc-line__title' }, [d.nextContact.note || 'Risentirlo']),
+                el('span', { className: 'acc-line__meta' }, [el('span', { className: `acc-line__tag acc-line__tag--${d.nextContact.late ? 'danger' : 'neutral'}` }, [icon('calendar'), d.nextContact.when])]),
+            ]) : null,
+            d.origin ? el('div', { className: 'acc-line acc-line--static' }, [
+                el('span', { className: 'acc-line__title' }, ['Da dove arriva']),
+                el('span', { className: 'acc-line__meta' }, [d.origin]),
+            ]) : null,
+        ].filter(Boolean)));
+    }
+
     if (showBilling) {
         panel.appendChild(el('div', { className: 'acc-kpis' }, d.kpis.map((k) => el('div', { className: `acc-kpi acc-kpi--${k.tone}` }, [
             el('span', { className: 'acc-kpi__label' }, [k.label]),
@@ -135,6 +149,7 @@ function detailPanel(row, showBilling, onClose) {
     }
 
     panel.appendChild(el('div', { className: 'claim-detail__actions' }, [
+        d.nextContact && d.contactHref && canLogContact ? el('a', { className: 'btn btn--secondary', href: d.contactHref }, ['Com\'e\' andata']) : null,
         d.newServiceHref ? el('a', { className: 'btn btn--secondary', href: d.newServiceHref }, ['Nuovo servizio']) : null,
         el('a', { className: 'btn btn--primary', href: row.href }, ['Apri scheda']),
     ]));
@@ -142,7 +157,11 @@ function detailPanel(row, showBilling, onClose) {
     return panel;
 }
 
+// Segnare una telefonata: solo a chi puo' farlo.
+let canLogContact = false;
+
 function renderCustomerList(data) {
+    canLogContact = data.canLogContact === true;
     const rows = data.rows || [];
     const showBilling = data.showBilling !== false;
     let activeTab = (data.filterTabs.find((t) => t.active) || data.filterTabs[0] || {}).value || 'tutti';

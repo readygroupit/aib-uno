@@ -50,7 +50,7 @@ final class ServicesController extends AbstractEntityController
 
     protected function defaultsOnCreate(): array
     {
-        return ['stage' => 'attivo'];
+        return ['stage' => 'attivo', 'offer_type' => 'servizio'];
     }
 
     protected function createdMessage(): string
@@ -79,7 +79,17 @@ final class ServicesController extends AbstractEntityController
 
     protected function requiredPermissionForAction(string $action): ?string
     {
+        if ($action === 'elements') {
+            return 'services.view';
+        }
+
         return $action === 'process' ? 'services.edit' : parent::requiredPermissionForAction($action);
+    }
+
+    /** Gli elementi di un servizio per il form di vendita (public/js/components/form.js). */
+    public function elementsAction(): void
+    {
+        $this->json($this->container->get(\App\Work\ServiceElements::class)->picker((int) $this->param('id')));
     }
 
     /**

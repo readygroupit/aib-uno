@@ -179,6 +179,23 @@ return [
                     'label' => 'Settore',
                     'defaultRequired' => true,
                 ],
+                // Da dove arriva e come: serve a capire cosa porta lavoro.
+                'origin' => [
+                    'sql' => 'VARCHAR(40)',
+                    'label' => 'Da dove arriva',
+                    'options' => ['passaparola', 'segnalato da un partner', 'sito web', 'Google', 'social', 'campagna pubblicitaria', 'evento', 'lo abbiamo contattato noi', 'altro'],
+                    'help' => 'Come ha saputo di voi.',
+                ],
+                'contact_channel' => [
+                    'sql' => 'VARCHAR(30)',
+                    'label' => 'Come ci ha contattato',
+                    'options' => ['telefono', 'email', 'whatsapp', 'social', 'sito', 'di persona', 'altro'],
+                ],
+                'origin_note' => [
+                    'sql' => 'VARCHAR(255)',
+                    'label' => 'Dettagli',
+                    'help' => "Es. 'conosciuto a una fiera', 'ha visto il lavoro per la trattoria'.",
+                ],
                 'customer_since' => [
                     'sql' => 'DATE',
                     'label' => 'Cliente dal',
@@ -317,6 +334,11 @@ return [
                                 'fields' => ['relationship', 'commercial_stage', 'importance', 'temperature', 'temperament', 'sector', 'customer_since'],
                             ],
                             [
+                                'title' => 'Da dove arriva',
+                                'area' => 'main',
+                                'fields' => ['origin', 'contact_channel', 'referrer_customer_id', 'origin_note'],
+                            ],
+                            [
                                 'title' => 'Quando risentirlo',
                                 'area' => 'sidebar',
                                 'fields' => ['next_contact_date', 'next_contact_note'],
@@ -324,7 +346,7 @@ return [
                             [
                                 'title' => 'Chi lo segue',
                                 'area' => 'sidebar',
-                                'fields' => ['account_user_id', 'referrer_customer_id'],
+                                'fields' => ['account_user_id'],
                             ],
                             [
                                 'title' => 'Accordo da intermediario',

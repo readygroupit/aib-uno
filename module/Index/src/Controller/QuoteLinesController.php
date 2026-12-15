@@ -71,6 +71,17 @@ final class QuoteLinesController extends AbstractEntityController
         return $action === 'index' ? 'quotes.view' : 'quotes.edit';
     }
 
+    /** Gli elementi scelti: solo quelli del servizio, con gli obbligatori sempre dentro. */
+    protected function requestValue(string $key): mixed
+    {
+        $value = parent::requestValue($key);
+        if ($key !== 'element_ids' || $value === null) {
+            return $value;
+        }
+
+        return (string) $this->container->get(\App\Work\ServiceElements::class)->normalize((int) $this->request->get('service_id', 0) ?: null, (string) $value);
+    }
+
     protected function crossFieldErrors(array $data): array
     {
         $quote = isset($data['quote_id']) ? $this->container->get(QuoteRepository::class)->find((int) $data['quote_id']) : null;

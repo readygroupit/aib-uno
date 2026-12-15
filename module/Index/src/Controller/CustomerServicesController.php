@@ -21,7 +21,7 @@ use App\Support\ItalianFormat as F;
 final class CustomerServicesController extends AbstractEntityController
 {
     /** Campi che cambiano gli incassi attesi: se cambiano, si rifanno le scadenze aperte. */
-    private const PLAN_FIELDS = ['price', 'billing_type', 'recurrence', 'start_date', 'payment_plan', 'deposit_percent', 'balance_date', 'installments_count'];
+    private const PLAN_FIELDS = ['price', 'setup_price', 'billing_type', 'recurrence', 'start_date', 'payment_plan', 'deposit_percent', 'balance_date', 'installments_count'];
 
     protected function repositoryClass(): string
     {
@@ -79,6 +79,17 @@ final class CustomerServicesController extends AbstractEntityController
         };
     }
 
+    /** Gli elementi scelti: solo quelli del servizio, con gli obbligatori sempre dentro. */
+    protected function requestValue(string $key): mixed
+    {
+        $value = parent::requestValue($key);
+        if ($key !== 'element_ids' || $value === null) {
+            return $value;
+        }
+
+        return (string) $this->container->get(\App\Work\ServiceElements::class)->normalize((int) $this->request->get('service_id', 0) ?: null, (string) $value);
+    }
+
     protected function afterCreate(int $id): void
     {
         $this->container->get(PaymentPlanService::class)->createInitialPlan($id);
@@ -101,7 +112,20 @@ final class CustomerServicesController extends AbstractEntityController
             return null;
         }
 
-        $changed = false;
+        // Altri elementi: il progetto, se c'e', prende (o lascia) le fasi e le cose da consegnare.
+        $project = '';
+        if ((string) $before->elementIds !== (string) $after->elementIds && in_array('work_orders', \App\Package\PackageCatalogService::installedNames(), true)) {
+            $order = $this->container->get(\App\Repository\WorkOrderRepository::class)->findByCustomerService($id);
+            if ($order !== null) {
+                $sync = $this->container->get(\App\Work\WorkOrderService::class)->syncElements((int) $order->id);
+                if ($sync['added'] + $sync['removed'] > 0) {
+                    $project = " Progetto aggiornato con i nuovi elementi.";
+                }
+            }
+        }
+
+        // Da "in preventivo" ad attivo (o il contrario): le scadenze nascono o si tolgono.
+        $changed = ($before->stage === \App\Work\CommessaService::IN_QUOTE) !== ($after->stage === \App\Work\CommessaService::IN_QUOTE);
         foreach (self::PLAN_FIELDS as $field) {
             $property = AbstractModel::propertyFromColumn($field);
             if ((string) $before->$property !== (string) $after->$property) {
@@ -110,14 +134,14 @@ final class CustomerServicesController extends AbstractEntityController
             }
         }
         if (!$changed) {
-            return null;
+            return $project !== '' ? 'Modifiche salvate.' . $project : null;
         }
 
         $created = $this->container->get(PaymentPlanService::class)->rebuildPlan($id);
 
-        return $created === null
+        return ($created === null
             ? "Modifiche salvate. Le scadenze non sono cambiate perche' una parte e' gia' stata incassata: correggile dallo scadenzario."
-            : 'Modifiche salvate: scadenze rifatte con il nuovo piano.';
+            : ($after->stage === \App\Work\CommessaService::IN_QUOTE ? "Modifiche salvate: le scadenze nascono quando il cliente accetta." : 'Modifiche salvate: scadenze rifatte con il nuovo piano.')) . $project;
     }
 
     public function renewAction(): ?string

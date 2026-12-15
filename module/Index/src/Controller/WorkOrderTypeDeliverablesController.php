@@ -43,21 +43,21 @@ final class WorkOrderTypeDeliverablesController extends AbstractEntityController
 
     protected function newPageTitle(): string
     {
-        return 'Cosa si consegna';
+        return 'Elemento del servizio';
     }
 
     protected function editPageTitle(): string
     {
-        return 'Cosa si consegna';
+        return 'Elemento del servizio';
     }
 
     protected function defaultsOnCreate(): array
     {
-        return ['always_included' => '1'];
+        return ['always_included' => '0', 'billing_type' => 'una tantum'];
     }
 
     protected function createdMessage(): string
     {
-        return 'Aggiunto a cosa si consegna.';
+        return 'Elemento aggiunto.';
     }
 }

@@ -25,6 +25,9 @@ final class Customer extends AbstractModel
     public ?string $relationship = null;
     public ?string $importance = null;
     public ?string $sector = null;
+    public ?string $origin = null;
+    public ?string $contactChannel = null;
+    public ?string $originNote = null;
     public ?string $customerSince = null;
     public ?int $accountUserId = null;
     public ?string $commercialStage = null;

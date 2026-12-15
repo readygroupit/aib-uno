@@ -131,6 +131,7 @@ final class EditWorkOrderTool extends AbstractEditEntityTool
                 ? '/appuntamenti/nuovo?entity_type=work_orders&entity_id=' . $model->id . '&customer_id=' . $model->customerId . '&title=' . rawurlencode((string) $model->title)
                 : null,
             'card' => $card,
+            'commessa' => $detail['commessa'],
             'steps' => $detail['steps'],
             'hours' => $detail['hours'],
             'expenses' => $detail['expenses'],
@@ -172,9 +173,10 @@ final class EditWorkOrderTool extends AbstractEditEntityTool
 
         $head = $data;
         $head['guide'] = [
-            'title' => 'Il progetto',
+            'title' => 'La commessa e il lavoro',
             'text' => "In alto per chi e', a che punto e' e le azioni del momento (preventivo, attesa del cliente, consegna). Il riquadro colorato dice la cosa da fare adesso.",
             'steps' => [
+                'La commessa: la linea con richiesta, preventivo, acconto, consegna e saldo. E\' l\'accordo con il cliente, si aggiorna da sola.',
                 'Fasi: le cose da fare in ordine; ognuno vede le sue nella sua giornata.',
                 'Squadra e date: chi ci lavora, le date chiave da fissare, gli appuntamenti.',
                 'Consegne: cosa riceve il cliente e le modifiche che ha chiesto.',

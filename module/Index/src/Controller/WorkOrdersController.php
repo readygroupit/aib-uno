@@ -203,8 +203,14 @@ final class WorkOrdersController extends AbstractEntityController
 
             return;
         }
-        $commercial = $this->container->get(\App\Work\ProcessService::class)->startsCommercial((int) $type->id);
+        // Venduto con un preventivo gia' accettato: la commessa e' fatta, si parte dal lavoro.
+        $commessa = $this->container->get(\App\Work\CommessaService::class);
+        $quote = $commessa->acceptedQuoteOf((int) $service->id);
+        $commercial = $quote === null && $this->container->get(\App\Work\ProcessService::class)->startsCommercial((int) $type->id);
+        $customer = $this->container->get(\App\Repository\CustomerRepository::class)->find((int) $service->customerId);
         $id = $this->repository()->insert([
+            'quote_id' => $quote?->id,
+            'source_channel' => $customer?->contactChannel,
             'customer_id' => $service->customerId,
             'work_order_type_id' => $type->id,
             'customer_service_id' => $service->id,
@@ -215,7 +221,13 @@ final class WorkOrdersController extends AbstractEntityController
             'owner_user_id' => $this->container->get(\App\Service\AuthService::class)->currentUserId(),
         ]);
         $this->afterCreate($id);
-        $this->json(['ok' => true, 'open' => '/commesse/' . $id, 'message' => "Progetto avviato con il processo \u{ab}{$type->name}\u{bb}: la squadra ha ricevuto l'avviso."]);
+        $waiting = false;
+        if ($commercial) {
+            $waiting = $commessa->startNegotiation((int) $service->id);
+        } elseif ($quote !== null) {
+            $commessa->closeSale($id);
+        }
+        $this->json(['ok' => true, 'open' => '/commesse/' . $id, 'message' => "Progetto avviato con il processo \u{ab}{$type->name}\u{bb}: la squadra ha ricevuto l'avviso." . ($waiting ? ' I pagamenti partono quando il cliente accetta il preventivo.' : '')]);
     }
 
     public function fromIdeaAction(): void
@@ -298,14 +310,31 @@ final class WorkOrdersController extends AbstractEntityController
             ? $this->container->get(\App\Repository\ServiceRepository::class)->find((int) $type->serviceId)
             : null;
         if ($service !== null) {
+            // Dal servizio gia' assegnato al cliente (elementi, importo, pagamento), altrimenti dal listino.
+            $elements = $this->container->get(\App\Work\ServiceElements::class);
+            $sold = $order->customerServiceId !== null ? $this->container->get(\App\Repository\CustomerServiceRepository::class)->find((int) $order->customerServiceId) : null;
+            if ($sold !== null && (int) $sold->serviceId !== (int) $service->id) {
+                $sold = null;
+            }
+            $chosen = $sold !== null ? $sold->elementIds : $elements->defaults((int) $service->id);
+            $price = $sold !== null && (float) $sold->price > 0
+                ? ['price' => $sold->price, 'setup_price' => $sold->setupPrice, 'billing_type' => $sold->billingType, 'recurrence' => $sold->recurrence]
+                : ($elements->pricing($service, $chosen) ?? ['price' => $service->price ?? 0, 'setup_price' => $service->setupPrice, 'billing_type' => $service->billingType, 'recurrence' => $service->recurrence]);
             $this->container->get(\App\Repository\QuoteLineRepository::class)->insert([
                 'quote_id' => $quoteId,
                 'service_id' => $service->id,
-                'description' => $service->name,
+                'element_ids' => $chosen,
+                'description' => $sold?->title ?: $service->name,
+                'details' => implode(', ', $elements->labels((int) $service->id, $chosen)) ?: null,
                 'quantity' => 1,
-                'unit_price' => $service->price ?? 0,
-                'billing_type' => $service->billingType,
-                'recurrence' => $service->recurrence,
+                'unit_price' => $price['price'],
+                'setup_price' => $price['setup_price'],
+                'billing_type' => $price['billing_type'],
+                'recurrence' => $price['recurrence'],
+                // Senza un servizio gia' assegnato: acconto e saldo, si cambia nella riga.
+                'payment_plan' => $sold?->paymentPlan ?: ($price['billing_type'] === 'ricorrente' ? 'unica soluzione' : 'acconto e saldo'),
+                'deposit_percent' => $sold?->depositPercent,
+                'installments_count' => $sold?->installmentsCount,
                 'position' => 1,
             ]);
         }
@@ -328,6 +357,10 @@ final class WorkOrdersController extends AbstractEntityController
             'lost_reason' => $reason !== '' ? mb_substr($reason, 0, 255) : null,
             'last_activity_at' => date('Y-m-d H:i:s'),
         ]);
+        $order = $this->repository()->find($id);
+        if ($order instanceof WorkOrder) {
+            $this->container->get(\App\Work\CommessaService::class)->drop($order);
+        }
         // L'idea della roadmap da cui era nato: scartata.
         if (\App\Knowledge\KnowledgeService::isInstalled()) {
             $this->container->get(\App\Knowledge\KnowledgeService::class)->syncRoadmap($id, 'scartata');

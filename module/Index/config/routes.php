@@ -377,6 +377,7 @@ return [
     'media-analyze' => ['path' => '/materiali/:id/analizza', 'controller' => MediaController::class, 'action' => 'analyze'],
     ...entityRoutes('catalog', '/catalogo', CatalogController::class),
     ...entityRoutes('services', '/servizi', ServicesController::class),
+    'services-elements' => ['path' => '/servizi/:id/elementi', 'controller' => ServicesController::class, 'action' => 'elements'],
     'services-process' => ['path' => '/servizi/:id/processo', 'controller' => ServicesController::class, 'action' => 'process'],
     ...entityRoutes('interventions', '/interventi', InterventionsController::class),
     ...entityRoutes('blog', '/blog', BlogController::class),

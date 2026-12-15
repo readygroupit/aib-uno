@@ -109,8 +109,13 @@ final class EditWorkOrderTypeTool extends AbstractEditEntityTool
             'tip' => 'Un\'approvazione rifiutata puo\' tornare a una fase precedente; una fase "si ripete" serve per i giri di modifiche.',
         ],
         'deliverables' => [
-            'text' => "Cosa riceve il cliente alla fine (logo, palette, font...). \"Sempre\" e' compreso in ogni progetto, \"se venduto\" solo se e' nel preventivo.",
-            'steps' => ['Aggiungi una voce con "+ Voce".', 'Indica se e\' sempre compresa.'],
+            'text' => "Cosa comprende il servizio (logo, palette, social...). Quando lo vendi a un cliente scegli quali vuole: gli obbligatori ci sono sempre, gli altri si spuntano.",
+            'steps' => [
+                'Aggiungi un elemento con "+ Elemento" e scrivi il prezzo.',
+                '"Obbligatorio" non si puo\' togliere; "Gia\' scelto" parte spuntato ma si puo\' togliere.',
+                'Se una fase serve solo per un elemento, aprila e indicalo in "Solo se il cliente ha scelto".',
+            ],
+            'tip' => "L'importo del cliente e' la somma degli elementi scelti, e si puo' sempre cambiare a mano.",
         ],
     ];
 
@@ -119,7 +124,7 @@ final class EditWorkOrderTypeTool extends AbstractEditEntityTool
         'roles' => 'Chi lavora ai progetti di questo servizio e chi lo fa di solito.',
         'milestones' => 'Le date da fissare in ogni progetto; alcune mandano un\'email al cliente.',
         'steps' => 'Le cose da fare, in ordine: in ogni progetto nuovo diventano attivita\' di chi ha il ruolo.',
-        'deliverables' => 'Cosa riceve il cliente alla fine del progetto.',
+        'deliverables' => 'Cosa comprende il servizio: si sceglie cliente per cliente, e cambia il prezzo.',
     ];
 
     /** Il processo per la scheda del servizio: la linea con ruoli, date, fasi e consegne. */
@@ -187,6 +192,10 @@ final class EditWorkOrderTypeTool extends AbstractEditEntityTool
         }
         $milestones = $container->get(\App\Repository\WorkOrderTypeMilestoneRepository::class)->findByWorkOrderType((int) $model->id);
         $deliverables = $container->get(\App\Repository\WorkOrderTypeDeliverableRepository::class)->findByWorkOrderType((int) $model->id);
+        $elementNames = [];
+        foreach ($deliverables as $d) {
+            $elementNames[(int) $d->id] = (string) $d->label;
+        }
         $users = [];
         foreach ($container->get(\App\Repository\UserRepository::class)->findAll() as $user) {
             $users[(int) $user->id] = trim("{$user->firstName} {$user->lastName}") ?: (string) $user->username;
@@ -212,6 +221,8 @@ final class EditWorkOrderTypeTool extends AbstractEditEntityTool
                 'waits' => (int) $s->waitsForClient === 1 || $s->kind === 'attesa del cliente',
                 'checklist' => count(array_filter(array_map('trim', explode("\n", (string) $s->checklist)))),
                 'phase' => $s->phase,
+                'area' => $s->area ?: 'lavoro',
+                'onlyIf' => implode(', ', array_intersect_key($elementNames, array_flip(\App\Work\ServiceElements::parse($s->elementIds)))) ?: null,
                 'kind' => $s->kind,
                 'role' => $s->roleId !== null ? ($roleNames[(int) $s->roleId] ?? null) : null,
                 'auto' => $s->completesOn,
@@ -221,7 +232,7 @@ final class EditWorkOrderTypeTool extends AbstractEditEntityTool
             'service' => $service !== null ? [
                 'name' => (string) $service->name,
                 'href' => '/servizi/' . $service->id,
-                'price' => (float) $service->price > 0 ? \App\Support\ItalianFormat::euro((float) $service->price) . ($service->billingType === 'ricorrente' ? ' ' . (string) $service->recurrence : '') : null,
+                'price' => (float) $service->price > 0 ? \App\Support\ItalianFormat::euro((float) $service->price) . (in_array($service->billingType, ['ricorrente', 'entrambi'], true) ? ' ' . (string) $service->recurrence : '') : null,
                 'category' => $service->category,
             ] : null,
             'roles' => array_map(static fn ($r) => [
@@ -242,6 +253,8 @@ final class EditWorkOrderTypeTool extends AbstractEditEntityTool
             'deliverables' => array_map(static fn ($d) => [
                 'label' => (string) $d->label,
                 'always' => (int) $d->alwaysIncluded === 1,
+                'preselected' => (int) $d->isDefault === 1,
+                'price' => $d->price !== null ? \App\Support\ItalianFormat::euro((float) $d->price) . (($d->billingType ?: $service?->billingType) === 'ricorrente' ? ' ' . ($service?->recurrence ?: 'mensile') : '') : null,
                 'href' => '/tipi-commessa/consegne/' . $d->id,
             ], $deliverables),
             'addDeliverableHref' => '/tipi-commessa/consegne/nuovo?work_order_type_id=' . $model->id . '&position=' . (count($deliverables) + 1),

@@ -11,6 +11,8 @@ final class Service extends AbstractModel
     public ?string $description = null;
     public ?string $stage = null;
     public ?string $price = null;
+    public ?string $setupPrice = null;
+    public ?string $offerType = null;
     public ?string $taxRatePercent = null;
     public ?int $durationMinutes = null;
     public ?string $billingType = null;

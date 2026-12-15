@@ -142,6 +142,12 @@ return [
                     'defaultRequired' => true,
                     'help' => "Raggruppa le attivita': es. 'Preventivo', 'Avvio', 'Creativita''.",
                 ],
+                'area' => [
+                    'sql' => 'VARCHAR(20)',
+                    'label' => 'Fa parte di',
+                    'options' => ['commessa', 'lavoro'],
+                    'help' => "Commessa: la richiesta, il preventivo, la consegna. Lavoro: le fasi con cui si realizza.",
+                ],
                 'kind' => [
                     'required' => true,
                     'sql' => 'VARCHAR(30)',
@@ -191,6 +197,12 @@ return [
                     'format' => 'boolean',
                     'help' => 'La squadra decide se farla (es. la moodboard): si puo\' saltare.',
                 ],
+                'element_ids' => [
+                    'sql' => 'VARCHAR(255)',
+                    'label' => 'Solo se il cliente ha scelto',
+                    'optionsSource' => 'service_elements',
+                    'help' => "Niente di acceso: la fase c'e' sempre. Altrimenti solo se il cliente ha preso almeno uno di questi elementi.",
+                ],
                 'folder_name' => [
                     'sql' => 'VARCHAR(120)',
                     'label' => 'Cartella dei file',
@@ -204,7 +216,7 @@ return [
                     [
                         'label' => null,
                         'boxes' => [
-                            ['title' => 'Fase', 'area' => 'main', 'fields' => ['work_order_type_id', 'phase', 'title', 'description', 'checklist']],
+                            ['title' => 'Fase', 'area' => 'main', 'fields' => ['work_order_type_id', 'area', 'phase', 'title', 'description', 'checklist', 'element_ids']],
                             ['title' => 'Chi e come', 'area' => 'main', 'fields' => ['kind', 'role_id', 'milestone_id', 'reject_step_id', 'completes_on', 'is_repeatable', 'is_optional', 'folder_name']],
                             ['title' => 'Quando e quanto', 'area' => 'sidebar', 'fields' => ['position', 'offset_days', 'estimated_minutes', 'waits_for_client']],
                         ],
@@ -532,8 +544,9 @@ return [
                 ],
                 'label' => [
                     'sql' => 'VARCHAR(120)',
-                    'label' => 'Cosa si consegna',
+                    'label' => 'Elemento',
                     'base' => true,
+                    'help' => "Una parte del servizio che il cliente puo' comprare, es. 'Logo', 'Social'.",
                 ],
                 'description' => [
                     'sql' => 'TEXT',
@@ -543,10 +556,29 @@ return [
                 ],
                 'always_included' => [
                     'sql' => 'TINYINT(1)',
-                    'label' => 'Sempre compreso',
+                    'label' => 'Obbligatorio',
                     'defaultRequired' => true,
                     'format' => 'boolean',
-                    'help' => 'Spento: si aggiunge al progetto solo se venduto.',
+                    'help' => 'Acceso: chi compra il servizio lo ha sempre. Spento: si sceglie cliente per cliente.',
+                ],
+                'is_default' => [
+                    'sql' => 'TINYINT(1)',
+                    'label' => 'Gia\' scelto',
+                    'format' => 'boolean',
+                    'help' => 'Per un elemento non obbligatorio: parte gia\' spuntato, ma si puo\' togliere.',
+                ],
+                'price' => [
+                    'sql' => 'DECIMAL(10,2)',
+                    'label' => 'Prezzo',
+                    'format' => 'decimal',
+                    'formatOptions' => ['precision' => 2],
+                    'help' => "Si somma a quello degli altri elementi scelti. Vuoto: l'importo si scrive a mano.",
+                ],
+                'billing_type' => [
+                    'sql' => 'VARCHAR(20)',
+                    'label' => 'Come si paga',
+                    'options' => ['una tantum', 'ricorrente'],
+                    'help' => "Ricorrente: entra nel canone, con la cadenza del servizio.",
                 ],
             ],
             'layout' => [
@@ -554,8 +586,8 @@ return [
                     [
                         'label' => null,
                         'boxes' => [
-                            ['title' => 'Cosa si consegna', 'area' => 'main', 'fields' => ['work_order_type_id', 'label', 'description']],
-                            ['title' => 'Uso', 'area' => 'sidebar', 'fields' => ['position', 'always_included']],
+                            ['title' => 'Elemento', 'area' => 'main', 'fields' => ['work_order_type_id', 'label', 'description', 'price', 'billing_type']],
+                            ['title' => 'Uso', 'area' => 'sidebar', 'fields' => ['position', 'always_included', 'is_default']],
                         ],
                     ],
                 ],
@@ -706,6 +738,11 @@ return [
                     'base' => true,
                     'format' => 'integer',
                     'references' => ['table' => 'work_orders', 'column' => 'id'],
+                ],
+                'type_deliverable_id' => [
+                    'sql' => 'INT UNSIGNED',
+                    'label' => 'Elemento del servizio',
+                    'format' => 'integer',
                 ],
                 'position' => [
                     'sql' => 'SMALLINT UNSIGNED',

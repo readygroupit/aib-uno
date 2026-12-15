@@ -86,7 +86,7 @@ final class EditCustomerServiceTool extends AbstractEditEntityTool
             $actions[] = [
                 'label' => 'Avvia il progetto',
                 'action' => $project['startProject'],
-                'confirm' => "Avviare il progetto con il suo processo di lavoro? Si creano le fasi e la squadra riceve l'avviso.",
+                'confirm' => "Avviare il progetto con il suo processo di lavoro? Si creano le fasi e la squadra riceve l'avviso. Se c'e' un preventivo da fare, i pagamenti partono quando il cliente accetta.",
                 'variant' => 'primary',
             ];
         }

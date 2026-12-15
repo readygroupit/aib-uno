@@ -105,9 +105,12 @@ final class EditServiceTool extends AbstractEditEntityTool
     private function header(AbstractModel $model, ?array $steps): array
     {
         $price = (float) $model->price > 0
-            ? 'indicativo ' . \App\Support\ItalianFormat::euro((float) $model->price) . ($model->billingType === 'ricorrente' ? ' ' . (string) $model->recurrence : '')
+            ? 'indicativo ' . ($model->billingType === 'entrambi' && (float) $model->setupPrice > 0 ? \App\Support\ItalianFormat::euro((float) $model->setupPrice) . ' + ' : '') . \App\Support\ItalianFormat::euro((float) $model->price) . (in_array($model->billingType, ['ricorrente', 'entrambi'], true) ? ' ' . (string) $model->recurrence : '')
             : 'prezzo nel preventivo';
         $facts = [];
+        if ($model->offerType === 'prodotto') {
+            $facts[] = ['icon' => 'box-open', 'color' => 'moss', 'text' => 'Prodotto'];
+        }
         if ((string) $model->category !== '') {
             $facts[] = ['icon' => 'tag', 'color' => 'lilac', 'text' => (string) $model->category];
         }
@@ -139,7 +142,7 @@ final class EditServiceTool extends AbstractEditEntityTool
                 'steps' => [
                     'Il servizio: nome, descrizione, chi lo fa; sotto, le cartelle sul Drive e la durata del processo.',
                     'Vendita: prezzo indicativo, costi, come si fattura. Un solo "Salva" per Il servizio e Vendita.',
-                    'Processo di lavoro: chi ci lavora, date chiave, fasi e cosa si consegna. Ogni parte si apre dal suo titolo.',
+                    'Processo di lavoro: chi ci lavora, date chiave, fasi ed elementi (cosa comprende, con i prezzi). Ogni parte si apre dal suo titolo.',
                 ],
                 'tip' => '"Nuovo progetto con questo servizio" apre un progetto con le fasi gia\' pronte.',
             ],

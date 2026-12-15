@@ -55,7 +55,7 @@ final class ListCustomersTool implements PromptToolInterface, PromptConversation
             'properties' => [
                 'filter' => [
                     'type' => 'string',
-                    'enum' => ['tutti', 'chiave', 'rinnovi', 'scaduti', 'intermediari', 'fornitori'],
+                    'enum' => ['tutti', 'risentire', 'potenziali', 'chiave', 'rinnovi', 'scaduti', 'intermediari', 'fornitori'],
                     'description' => 'Scheda da aprire gia\' selezionata',
                 ],
             ],
@@ -102,6 +102,7 @@ final class ListCustomersTool implements PromptToolInterface, PromptConversation
             'filterTabs' => $this->filterTabs($rows, (string) ($input['filter'] ?? 'tutti'), $billing),
             'rows' => $rows,
             'showBilling' => $billing,
+            'canLogContact' => $this->container->get(\App\Service\AuthService::class)->hasPermission('client_health.create'),
             'emptyMessage' => 'Ancora nessun cliente: aggiungi il primo, oppure importali da un foglio Excel.',
         ])];
     }
@@ -220,6 +221,8 @@ final class ListCustomersTool implements PromptToolInterface, PromptConversation
         $tabs = [
             ['label' => 'Tutti', 'value' => 'tutti'],
             ['label' => 'I miei', 'value' => 'miei'],
+            ['label' => 'Da risentire', 'value' => 'risentire'],
+            ['label' => 'Potenziali', 'value' => 'potenziali'],
             ['label' => 'Clienti chiave', 'value' => 'chiave'],
             ['label' => 'A rischio', 'value' => 'rischio'],
         ];

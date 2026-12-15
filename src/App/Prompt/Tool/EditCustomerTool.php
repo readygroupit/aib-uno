@@ -67,6 +67,7 @@ final class EditCustomerTool extends AbstractEditEntityTool
                 'email' => $model->email,
                 'phone' => $model->mobilePhone ?: $model->phone,
                 'website' => $model->website,
+                'origin' => AccountOverviewService::originLabel($model),
                 'since' => $model->customerSince !== null ? \App\Support\ItalianFormat::longDate($model->customerSince) : null,
                 'referralPercent' => $model->referralPercent,
                 'referralTerms' => $model->referralTerms,
@@ -159,6 +160,15 @@ final class EditCustomerTool extends AbstractEditEntityTool
             'steps' => ['A che punto e\': potenziale, in trattativa, cliente, ex cliente.', 'Quanto e\' caldo: caldo (pronto a comprare), tiepido, freddo.', 'Importanza: chiave (ottimo cliente), abituale, occasionale.', 'Com\'e\' da seguire: facile, normale, esigente, difficile.', 'Risentirlo il: la data in cui l\'assistente te lo ricorda, con il perche\'.'],
         ];
         $relation = [$qualification];
+        $origin = $this->formWithOnly($model, ['origin', 'contact_channel', 'referrer_customer_id', 'origin_note'], 'Da dove arriva');
+        $origin['reloadAfterSave'] = true;
+        $origin['submitLabel'] = 'Salva';
+        $origin['guide'] = [
+            'text' => "Come vi ha conosciuto e come vi ha contattato la prima volta. Serve a capire cosa porta clienti.",
+            'steps' => ['Da dove arriva: passaparola, social, Google, un partner...', 'Come ci ha contattato: telefono, email, WhatsApp, di persona.', 'Portato da: il cliente o l\'intermediario che lo ha presentato.'],
+            'tip' => 'Nella ricerca dei clienti puoi scrivere "passaparola" o "social" per vedere solo quelli.',
+        ];
+        $relation[] = $origin;
         if (($profile['health'] ?? null) !== null) {
             $relation[] = $part(['health']);
         }

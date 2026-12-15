@@ -11,4 +11,7 @@ final class WorkOrderTypeDeliverable extends AbstractModel
     public ?string $label = null;
     public ?string $description = null;
     public ?int $alwaysIncluded = null;
+    public ?int $isDefault = null;
+    public ?string $price = null;
+    public ?string $billingType = null;
 }

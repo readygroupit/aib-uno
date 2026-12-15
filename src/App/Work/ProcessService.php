@@ -176,23 +176,47 @@ final class ProcessService
         }
 
         if ($this->deliverables()->findByWorkOrder((int) $order->id) === []) {
-            foreach ($this->container->get(WorkOrderTypeDeliverableRepository::class)->findByWorkOrderType($typeId) as $deliverable) {
-                if ((int) $deliverable->alwaysIncluded !== 1) {
-                    continue;
+            // Gli elementi scelti dal cliente; senza una scelta, quelli obbligatori e quelli di solito compresi.
+            $chosen = $this->container->get(ServiceElements::class)->forOrder($order);
+            if ($chosen === null) {
+                foreach ($this->container->get(WorkOrderTypeDeliverableRepository::class)->findByWorkOrderType($typeId) as $deliverable) {
+                    if ((int) $deliverable->alwaysIncluded === 1 || (int) $deliverable->isDefault === 1) {
+                        $chosen[] = (int) $deliverable->id;
+                    }
                 }
-                $this->deliverables()->insert([
-                    'work_order_id' => $order->id,
-                    'position' => $deliverable->position ?? 0,
-                    'label' => $deliverable->label,
-                    'description' => $deliverable->description,
-                    'is_done' => 0,
-                ]);
             }
+            $this->addDeliverables($order, $chosen ?? []);
         }
 
         foreach ($members->findByWorkOrder((int) $order->id) as $member) {
             $this->notifyMember($order, $member);
         }
+    }
+
+    /**
+     * Cose da consegnare in piu', dagli elementi del servizio.
+     *
+     * @param int[] $elementIds
+     */
+    public function addDeliverables(WorkOrder $order, array $elementIds): int
+    {
+        $added = 0;
+        foreach ($this->container->get(WorkOrderTypeDeliverableRepository::class)->findByWorkOrderType((int) $order->workOrderTypeId) as $element) {
+            if (!in_array((int) $element->id, $elementIds, true)) {
+                continue;
+            }
+            $this->deliverables()->insert([
+                'work_order_id' => $order->id,
+                'type_deliverable_id' => $element->id,
+                'position' => $element->position ?? 0,
+                'label' => $element->label,
+                'description' => $element->description,
+                'is_done' => 0,
+            ]);
+            $added++;
+        }
+
+        return $added;
     }
 
     /** A chi va una fase del modello: il primo della squadra con quel ruolo; senza ruolo, il responsabile. */
@@ -320,6 +344,12 @@ final class ProcessService
         }
         // La fase subito dopo quella chiusa (non la prima rimasta aperta:
         // una fase indietro dimenticata non deve far avvisare la persona sbagliata).
+        // Firma segnata a mano, senza un preventivo nel gestionale: la vendita e' confermata lo stesso.
+        if ($order->quoteId === null && $order->isCommercial() && $this->stepFor($done)?->completesOn === self::QUOTE_ACCEPTED) {
+            $this->container->get(CommessaService::class)->confirm($order);
+            $this->orders()->update((int) $order->id, ['stage' => 'da avviare', 'start_date' => date('Y-m-d')]);
+            $this->container->get(WorkOrderService::class)->refresh((int) $order->id);
+        }
         $next = null;
         foreach ($this->tasks()->findForEntity(WorkOrderService::ENTITY, (int) $order->id) as $task) {
             $after = (int) $task->position > (int) $done->position
@@ -451,22 +481,30 @@ final class ProcessService
         $data = [];
         if ($event === 'preventivo rifiutato') {
             $data = ['stage' => 'non acquisita', 'lost_reason' => $detail !== null && $detail !== '' ? mb_substr($detail, 0, 255) : 'Preventivo rifiutato'];
+            $this->container->get(CommessaService::class)->drop($order);
             if (\App\Knowledge\KnowledgeService::isInstalled()) {
                 $this->container->get(\App\Knowledge\KnowledgeService::class)->syncRoadmap((int) $order->id, 'scartata');
             }
         } elseif ($event === self::QUOTE_ACCEPTED) {
             $data = ['stage' => 'da avviare', 'start_date' => date('Y-m-d')];
             $sold = $this->container->get(\App\Repository\QuoteLineRepository::class)->findByQuote($quoteId);
-            foreach ($sold as $line) {
-                if ($line->customerServiceId !== null) {
-                    $data['customer_service_id'] ??= $line->customerServiceId;
-                }
+            $sold = array_values(array_filter($sold, static fn ($line) => $line->customerServiceId !== null));
+            $ids = array_map(static fn ($line) => (int) $line->customerServiceId, $sold);
+            // Il progetto resta sul suo servizio; altrimenti quello che segue il suo processo, o il primo.
+            if ($ids !== [] && !in_array((int) $order->customerServiceId, $ids, true)) {
+                $type = $order->workOrderTypeId !== null ? $this->container->get(\App\Repository\WorkOrderTypeRepository::class)->find((int) $order->workOrderTypeId) : null;
+                $own = array_values(array_filter($sold, static fn ($line) => $type?->serviceId !== null && (int) $line->serviceId === (int) $type->serviceId));
+                $data['customer_service_id'] = (int) (($own[0] ?? $sold[0])->customerServiceId);
             }
         } elseif ($order->stage === 'contatto') {
             $data = ['stage' => 'preventivo'];
         }
         if ($data !== []) {
             $this->orders()->update((int) $order->id, $data + ['last_activity_at' => date('Y-m-d H:i:s')]);
+        }
+        if ($event === self::QUOTE_ACCEPTED) {
+            // Nel preventivo gli elementi possono essere cambiati: fasi e consegne seguono quelli accettati.
+            $this->container->get(WorkOrderService::class)->syncElements((int) $order->id);
         }
         $this->container->get(WorkOrderService::class)->refresh((int) $order->id);
     }

@@ -54,7 +54,7 @@ final class ReferenceResolver
             'permission' => 'services.view',
             // Scelto un servizio del listino, il form si compila da solo
             // con i suoi dati (solo i campi ancora vuoti, vedi form.js).
-            'fill' => ['title' => 'name', 'price' => 'price', 'billing_type' => 'billing_type', 'recurrence' => 'recurrence', 'cost_price' => 'cost_price', 'description' => 'name', 'unit_price' => 'price'],
+            'fill' => ['title' => 'name', 'price' => 'price', 'setup_price' => 'setup_price', 'billing_type' => 'billing_type', 'recurrence' => 'recurrence', 'cost_price' => 'cost_price', 'description' => 'name', 'unit_price' => 'price'],
         ],
         'work_order_types' => [
             'repository' => WorkOrderTypeRepository::class,

@@ -24,6 +24,7 @@ final class CustomerListComponent extends AbstractComponent
             'filterTabs' => $config['filterTabs'] ?? [],
             'rows' => $config['rows'] ?? [],
             'showBilling' => (bool) ($config['showBilling'] ?? true),
+            'canLogContact' => (bool) ($config['canLogContact'] ?? false),
             'emptyMessage' => $config['emptyMessage'] ?? 'Nessun cliente.',
         ];
     }

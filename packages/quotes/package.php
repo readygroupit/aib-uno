@@ -205,6 +205,14 @@ return [
                     'references' => ['package' => 'services', 'table' => 'services', 'column' => 'id'],
                     'autocomplete' => ['source' => '/riferimenti/services/cerca'],
                 ],
+                // Cosa ha scelto il cliente tra gli elementi del servizio (App\Work\ServiceElements).
+                'element_ids' => [
+                    'sql' => 'VARCHAR(255)',
+                    'label' => 'Elementi del servizio',
+                    'input' => 'service-elements',
+                    'width' => 'full',
+                    'help' => "Spunta quello che vuole il cliente: l'importo si calcola dai prezzi degli elementi e si puo' cambiare a mano.",
+                ],
                 'description' => [
                     'sql' => 'VARCHAR(255)',
                     'label' => 'Descrizione',
@@ -232,12 +240,21 @@ return [
                     'formatOptions' => ['precision' => 2],
                     'help' => 'Per un servizio ricorrente: il prezzo di ogni periodo (mese, anno...).',
                 ],
+                'setup_price' => [
+                    'required' => true,
+                    'sql' => 'DECIMAL(10,2)',
+                    'label' => 'Una tantum all\'avvio',
+                    'format' => 'decimal',
+                    'formatOptions' => ['precision' => 2],
+                    'showIf' => ['field' => 'billing_type', 'in' => ['entrambi']],
+                    'help' => "La parte che si paga una volta sola (es. la realizzazione); il prezzo e' il canone di ogni periodo.",
+                ],
                 'billing_type' => [
                     'required' => true,
                     'sql' => 'VARCHAR(20)',
                     'label' => 'Tipo',
                     'defaultRequired' => true,
-                    'options' => ['una tantum', 'ricorrente'],
+                    'options' => ['una tantum', 'ricorrente', 'entrambi'],
                 ],
                 'recurrence' => [
                     'required' => true,
@@ -245,7 +262,7 @@ return [
                     'label' => 'Ogni quanto',
                     'defaultRequired' => true,
                     'options' => ['mensile', 'trimestrale', 'semestrale', 'annuale'],
-                    'showIf' => ['field' => 'billing_type', 'in' => ['ricorrente']],
+                    'showIf' => ['field' => 'billing_type', 'in' => ['ricorrente', 'entrambi']],
                 ],
                 'payment_plan' => [
                     'sql' => 'VARCHAR(30)',
@@ -293,8 +310,8 @@ return [
                     [
                         'label' => null,
                         'boxes' => [
-                            ['title' => 'Riga', 'area' => 'main', 'fields' => ['quote_id', 'service_id', 'description', 'details']],
-                            ['title' => 'Prezzo', 'area' => 'sidebar', 'fields' => ['quantity', 'unit_price', 'billing_type', 'recurrence']],
+                            ['title' => 'Riga', 'area' => 'main', 'fields' => ['quote_id', 'service_id', 'element_ids', 'description', 'details']],
+                            ['title' => 'Prezzo', 'area' => 'sidebar', 'fields' => ['quantity', 'unit_price', 'setup_price', 'billing_type', 'recurrence']],
                             ['title' => 'Pagamento', 'area' => 'sidebar', 'fields' => ['payment_plan', 'deposit_percent', 'installments_count', 'start_date']],
                         ],
                     ],

@@ -12,6 +12,8 @@ final class QuoteLine extends AbstractModel
     public ?string $details = null;
     public ?string $quantity = null;
     public ?string $unitPrice = null;
+    public ?string $setupPrice = null;
+    public ?string $elementIds = null;
     public ?string $billingType = null;
     public ?string $recurrence = null;
     public ?string $paymentPlan = null;
@@ -23,7 +25,13 @@ final class QuoteLine extends AbstractModel
 
     public function isRecurring(): bool
     {
-        return $this->billingType === 'ricorrente';
+        return in_array($this->billingType, ['ricorrente', 'entrambi'], true);
+    }
+
+    /** La parte che si paga una volta sola, quando c'e' anche un canone ("entrambi"). */
+    public function setupAmount(): float
+    {
+        return $this->billingType === 'entrambi' ? round((float) ($this->quantity ?? 1) * (float) $this->setupPrice, 2) : 0.0;
     }
 
     /** Importo della riga (quantita' x prezzo), senza sconto. */

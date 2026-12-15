@@ -275,8 +275,145 @@ function buildCheckboxesControl(field) {
     return el('div', { className: 'field__choices', id: 'field-' + field.key }, [...chips, hidden]);
 }
 
+const euro = (n) => n.toLocaleString('it-IT', { style: 'currency', currency: 'EUR' });
+
+// Gli elementi di un servizio (App\Work\ServiceElements): scelto il servizio
+// compaiono le voci che comprende, le obbligatorie bloccate. Spuntandole si
+// calcola l'importo del form, che resta modificabile. Il valore e' "10,13".
+function buildServiceElementsControl(field) {
+    const hidden = el('input', { type: 'hidden', name: field.key, value: field.value ?? '' });
+    const list = el('div', { className: 'svc-elements' });
+    const root = el('div', { className: 'svc-elements-field', id: 'field-' + field.key }, [list, hidden]);
+    let info = null;
+    let request = 0;
+    let autoDetails = null;
+    const wrap = () => root.closest('.field');
+    const chosen = () => new Set(hidden.value.split(',').filter(Boolean).map(Number));
+
+    const write = (name, value) => {
+        const form = root.closest('form');
+        const controls = form ? form.querySelectorAll(`[name="${name}"]`) : [];
+        const control = controls[controls.length - 1];
+        if (!control) return;
+        control.value = value === null ? '' : value;
+        control.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    const picked = () => info.items.filter((i) => chosen().has(i.id));
+    const sums = () => {
+        const priced = picked().filter((i) => i.price !== null);
+        const add = (items) => items.reduce((t, i) => t + i.price, 0);
+        return { priced: priced.length, oneOff: add(priced.filter((i) => !i.recurring)), recurring: add(priced.filter((i) => i.recurring)), missing: picked().filter((i) => i.price === null) };
+    };
+    // L'importo solo quando si sceglie: aprendo un servizio gia' salvato resta quello scritto.
+    const fillPrice = () => {
+        const s = sums();
+        // "Cosa comprende" segue la scelta, finche' non lo si scrive a mano.
+        const details = root.closest('form')?.querySelector('[name="details"]');
+        const text = picked().map((i) => i.label).join(', ');
+        if (details && (!details.value.trim() || details.value === autoDetails)) write('details', text);
+        autoDetails = text;
+        if (!s.priced) return;
+        const type = s.recurring > 0 ? (s.oneOff > 0 ? 'entrambi' : 'ricorrente') : 'una tantum';
+        const main = (s.recurring > 0 ? s.recurring : s.oneOff).toFixed(2);
+        write('billing_type', type);
+        if (s.recurring > 0) write('recurrence', info.recurrence);
+        write('price', main);
+        write('unit_price', main);
+        write('setup_price', type === 'entrambi' ? s.oneOff.toFixed(2) : null);
+    };
+
+    const draw = () => {
+        list.textContent = '';
+        const box = wrap();
+        const empty = !info || !info.items.length;
+        if (box && box.hidden !== empty) {
+            box.hidden = empty;
+            // Le righe del form si ridispongono.
+            hidden.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+        if (!info || !info.items.length) return;
+        const on = chosen();
+        info.items.forEach((item) => {
+            const input = el('input', { type: 'checkbox', className: 'svc-element__input' });
+            input.checked = item.required || on.has(item.id);
+            input.disabled = item.required;
+            input.addEventListener('change', () => {
+                const set = chosen();
+                if (input.checked) set.add(item.id); else set.delete(item.id);
+                hidden.value = info.items.filter((i) => i.required || set.has(i.id)).map((i) => i.id).join(',');
+                fillPrice();
+                draw();
+                const again = list.querySelector(`[data-id="${item.id}"] input`);
+                if (again) again.focus();
+            });
+            const row = el('label', { className: 'svc-element' + (input.checked ? ' is-on' : '') + (item.required ? ' is-required' : '') }, [
+                input,
+                el('span', { className: 'svc-element__text' }, [
+                    el('span', { className: 'svc-element__name' }, [item.label, item.required ? el('span', { className: 'svc-element__tag' }, ['obbligatorio']) : null]),
+                    item.description ? el('span', { className: 'svc-element__desc' }, [item.description]) : null,
+                ]),
+                el('span', { className: 'svc-element__price' }, [item.price === null ? '—' : euro(item.price) + (item.recurring ? ` ${info.recurrence}` : '')]),
+            ]);
+            row.dataset.id = String(item.id);
+            list.appendChild(row);
+        });
+        const s = sums();
+        const total = [s.oneOff > 0 ? euro(s.oneOff) : null, s.recurring > 0 ? `${euro(s.recurring)} ${info.recurrence}` : null].filter(Boolean).join(' + ');
+        const all = info.items.every((i) => i.required || on.has(i.id));
+        const toggle = el('button', { type: 'button', className: 'btn btn--ghost btn--small' }, [all ? 'Solo gli obbligatori' : 'Scegli tutto']);
+        toggle.addEventListener('click', () => {
+            hidden.value = info.items.filter((i) => i.required || !all).map((i) => i.id).join(',');
+            fillPrice();
+            draw();
+        });
+        list.appendChild(el('div', { className: 'svc-elements__foot' }, [
+            toggle,
+            el('span', { className: 'svc-elements__total' }, [total ? `Totale ${total}` : 'Nessun prezzo negli elementi: scrivi tu l\'importo.']),
+            total && s.missing.length ? el('span', { className: 'svc-elements__missing' }, [`Senza prezzo: ${s.missing.map((i) => i.label).join(', ')}`]) : null,
+        ]));
+    };
+
+    // fresh: servizio appena scelto, si parte dalla sua scelta consigliata.
+    const load = (serviceId, fresh) => {
+        const mine = ++request;
+        if (!serviceId) { info = null; hidden.value = ''; draw(); return; }
+        fetch(`/servizi/${encodeURIComponent(serviceId)}/elementi`, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+            .then((res) => res.json())
+            .then((data) => {
+                if (mine !== request) return;
+                info = data && Array.isArray(data.items) ? data : null;
+                if (info && info.items.length && fresh) {
+                    hidden.value = info.items.filter((i) => i.selected).map((i) => i.id).join(',');
+                    fillPrice();
+                } else if (!info || !info.items.length) {
+                    if (fresh) hidden.value = '';
+                } else {
+                    autoDetails = picked().map((i) => i.label).join(', ');
+                }
+                draw();
+            })
+            .catch(() => { if (mine === request) { info = null; draw(); } });
+    };
+
+    // Il campo del servizio sta nello stesso form: ci si collega quando il form c'e'.
+    setTimeout(() => {
+        const form = root.closest('form');
+        if (!form) return;
+        draw();
+        const service = form.querySelector('[name="service_id"]');
+        form.addEventListener('autocomplete:select', (e) => { if (e.detail.key === 'service_id') load(e.detail.value, true); });
+        if (service) {
+            service.addEventListener('change', () => { if (!service.value) load('', true); });
+            // Nuovo, con il servizio gia' indicato: scelta consigliata. Esistente: quella salvata.
+            if (service.value) load(service.value, !hidden.value && !/\/\d+$/.test(form.getAttribute('action') || ''));
+        }
+    }, 0);
+    return root;
+}
+
 function buildControl(field) {
     switch (field.inputType) {
+        case 'service-elements': return buildServiceElementsControl(field);
         case 'checkboxes': return buildCheckboxesControl(field);
         case 'autocomplete': return buildAutocompleteControl(field);
         case 'textarea': return buildTextareaControl(field);
@@ -299,7 +436,7 @@ function baseSpan(width, inSidebar) {
 // Etichetta sul bordo dell'input (form piu' compatto) per i campi "a
 // scatola"; interruttori e chip la tengono sopra.
 function isFloating(field) {
-    return !['checkboxes', 'toggle'].includes(field.inputType);
+    return !['checkboxes', 'toggle', 'service-elements'].includes(field.inputType);
 }
 
 function buildField(field) {

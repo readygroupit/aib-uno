@@ -15,6 +15,8 @@ final class WorkOrderTypeStep extends AbstractModel
     public ?int $waitsForClient = null;
     public ?string $checklist = null;
     public ?string $phase = null;
+    public ?string $area = null;
+    public ?string $elementIds = null;
     public ?string $kind = null;
     public ?int $roleId = null;
     public ?int $milestoneId = null;

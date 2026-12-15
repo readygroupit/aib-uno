@@ -30,6 +30,48 @@ function processStep(s) {
     return row;
 }
 
+// Commessa (l'accordo con il cliente) e processo di lavoro, uno sotto l'altro.
+const AREAS = [
+    { key: 'commessa', title: 'Commessa', text: 'richiesta, preventivo e consegna al cliente', icon: 'file-invoice' },
+    { key: 'lavoro', title: 'Processo di lavoro', text: 'le fasi con cui si realizza', icon: 'route' },
+];
+
+function processAreas(steps) {
+    return el('div', { className: 'wk-areas' }, AREAS.map((a) => {
+        const items = steps.filter((s) => (s.area || 'lavoro') === a.key);
+        if (!items.length) return null;
+        const done = items.filter((s) => s.done).length;
+        return el('div', { className: `wk-area wk-area--${a.key}` }, [
+            el('div', { className: 'wk-area__head' }, [
+                el('span', { className: 'wk-area__icon', 'aria-hidden': 'true' }, [icon(a.icon)]),
+                el('h3', { className: 'wk-area__title' }, [a.title]),
+                el('span', { className: 'wk-area__text' }, [a.text]),
+                el('span', { className: 'wk-phase__count' }, [`${done}/${items.length}`]),
+            ]),
+            processSteps(items),
+        ]);
+    }).filter(Boolean));
+}
+
+// La linea della commessa: richiesta, preventivo, acconto, lavoro, consegna, saldo.
+function commessaTrack(steps, guide) {
+    if (!steps || !steps.length) return null;
+    const g = guideParts(guide, 'La commessa');
+    return el('div', { className: 'cm-track' }, [
+        el('div', { className: 'cm-track__head' }, [el('span', { className: 'cm-track__title' }, ['La commessa']), g.button]),
+        el('ol', { className: 'cm-track__list' }, steps.map((s) => {
+            const body = [
+                el('span', { className: 'cm-step__dot', 'aria-hidden': 'true' }, [s.state === 'done' ? icon('check') : null]),
+                el('span', { className: 'cm-step__label' }, [s.label]),
+                s.text ? el('span', { className: 'cm-step__text' }, [s.text]) : null,
+            ];
+            return el('li', { className: `cm-step is-${s.state}` + (s.tone === 'danger' ? ' is-late' : '') }, [
+                s.href ? el('a', { className: 'cm-step__body', href: s.href }, body) : el('span', { className: 'cm-step__body' }, body),
+            ]);
+        })),
+    ]);
+}
+
 function processSteps(steps) {
     const groups = [];
     steps.forEach((s) => {
@@ -170,6 +212,10 @@ function renderSummary(data) {
                 actionsRow(data.actions),
             ]),
             progressBar(c.progress, { large: true }),
+            commessaTrack(data.commessa, {
+                text: "L'accordo con il cliente, separato dal lavoro per farlo. Si aggiorna da sola dal preventivo, dai pagamenti e dalle fasi.",
+                steps: ['Richiesta e preventivo: fino a quando il cliente accetta non c\'e\' niente da incassare.', 'Acconto e saldo: nascono dal piano di pagamento quando il preventivo e\' accettato.', 'Lavoro: quante fasi del processo sono fatte. Consegna: la data e le cose pronte.'],
+            }),
             c.flags.waiting && c.waitingReason ? el('p', { className: 'acc-note' }, [icon('clock'), `Aspettiamo dal cliente: ${c.waitingReason}`]) : null,
             suggestionBox(c.suggestion),
         ]),
@@ -258,6 +304,7 @@ function renderSteps(data) {
             phase.classList.toggle('is-filtered-out', who !== 'all' && shown.length === 0);
             visible += shown.length;
         });
+        section.querySelectorAll('.wk-area').forEach((area) => area.classList.toggle('is-filtered-out', who !== 'all' && !area.querySelector('.wk-phase:not(.is-filtered-out)')));
         if (!section.querySelector('.wk-phase')) {
             visible = Array.from(section.querySelectorAll('.wk-task')).filter((row) => !row.classList.contains('wk-task--filtered') && !(hide && row.classList.contains('wk-task--done'))).length;
         }
@@ -291,7 +338,7 @@ function renderSteps(data) {
         filter ? filter.node : null,
         empty,
         data.process && data.process.hasPhases
-            ? processSteps(data.process.steps)
+            ? (data.process.hasAreas ? processAreas(data.process.steps) : processSteps(data.process.steps))
             : data.steps.length
             ? el('div', { className: 'wk-steps' }, data.process ? data.process.steps.map(processStep) : data.steps.map((s) => taskRow(s, { showContext: false })))
             : el('p', { className: 'acc-empty' }, ['Nessuna fase. ', el('a', { href: data.addStepHref }, ['Aggiungi la prima'])]),

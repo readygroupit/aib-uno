@@ -8,7 +8,9 @@ use App\Core\Container;
 use App\Model\Task;
 use App\Model\WorkOrder;
 use App\Model\WorkOrderType;
+use App\Model\WorkOrderTypeStep;
 use App\Repository\TaskRepository;
+use App\Repository\WorkOrderDeliverableRepository;
 use App\Repository\WorkOrderRepository;
 use App\Repository\WorkOrderTypeRepository;
 use App\Repository\WorkOrderTypeStepRepository;
@@ -61,7 +63,12 @@ final class WorkOrderService
         }
 
         $type = $this->types->find((int) $order->workOrderTypeId);
-        $steps = $this->steps->findByType((int) $order->workOrderTypeId);
+        // Solo le fasi degli elementi scelti dal cliente (vedi ServiceElements).
+        $chosen = $this->container->get(ServiceElements::class)->forOrder($order);
+        $steps = array_values(array_filter(
+            $this->steps->findByType((int) $order->workOrderTypeId),
+            static fn (WorkOrderTypeStep $s) => ServiceElements::stepApplies($s, $chosen)
+        ));
         $start = $order->startDate ?? date('Y-m-d');
         $process = $this->container->get(ProcessService::class);
         // Prima la squadra: ogni fase va a chi ha il suo ruolo.
@@ -87,6 +94,74 @@ final class WorkOrderService
         $this->refresh($workOrderId);
 
         return count($steps);
+    }
+
+    /**
+     * Il cliente ha cambiato gli elementi del servizio (ne aggiunge uno a
+     * meta' lavoro, o il preventivo accettato e' diverso): cose da
+     * consegnare e fasi si allineano. Quello che e' gia' fatto resta.
+     *
+     * @return array{added:int, removed:int} fasi e cose da consegnare
+     */
+    public function syncElements(int $workOrderId): array
+    {
+        $result = ['added' => 0, 'removed' => 0];
+        $order = $this->orders->find($workOrderId);
+        $elements = $this->container->get(ServiceElements::class);
+        $chosen = $order instanceof WorkOrder ? $elements->forOrder($order) : null;
+        if ($chosen === null) {
+            return $result;
+        }
+
+        $repo = $this->container->get(WorkOrderDeliverableRepository::class);
+        $have = [];
+        foreach ($repo->findByWorkOrder($workOrderId) as $item) {
+            if ($item->typeDeliverableId === null) {
+                continue;
+            }
+            $have[] = (int) $item->typeDeliverableId;
+            if (!in_array((int) $item->typeDeliverableId, $chosen, true) && (int) $item->isDone !== 1) {
+                $repo->delete((int) $item->id);
+                $result['removed']++;
+            }
+        }
+        $added = array_values(array_diff($chosen, $have));
+        $process = $this->container->get(ProcessService::class);
+        $result['added'] += $process->addDeliverables($order, $added);
+
+        $tasks = [];
+        foreach ($this->tasks->findForEntity(self::ENTITY, $workOrderId) as $task) {
+            $tasks[(int) $task->sourceStepId][] = $task;
+        }
+        foreach ($this->steps->findByType((int) $order->workOrderTypeId) as $index => $step) {
+            $only = ServiceElements::parse($step->elementIds);
+            if ($only === []) {
+                continue;
+            }
+            $existing = $tasks[(int) $step->id] ?? [];
+            if (array_intersect($only, $chosen) === []) {
+                foreach ($existing as $task) {
+                    if ($task->isOpen()) {
+                        $this->tasks->update((int) $task->id, ['stage' => 'annullata', 'completed_at' => date('Y-m-d H:i:s')]);
+                        $result['removed']++;
+                    }
+                }
+                continue;
+            }
+            // Una fase saltata a mano resta saltata: torna solo se l'elemento e' nuovo.
+            if (array_intersect($only, $added) === [] || array_filter($existing, static fn (Task $t) => $t->stage !== 'annullata') !== []) {
+                continue;
+            }
+            if ($existing !== []) {
+                $this->tasks->update((int) $existing[0]->id, ['stage' => 'da fare', 'completed_at' => null]);
+            } else {
+                $this->tasks->insert($process->taskData($order, $step, (int) ($step->position ?? ($index + 1))));
+            }
+            $result['added']++;
+        }
+        $this->refresh($workOrderId);
+
+        return $result;
     }
 
     /**

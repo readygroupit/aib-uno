@@ -16,6 +16,7 @@ function headerCard(c, data) {
     const facts = [
         c.since ? el('span', { className: 'acc-fact' }, [icon('calendar'), `Cliente dal ${c.since}`]) : null,
         c.subtitle ? el('span', { className: 'acc-fact' }, [icon('user'), c.subtitle]) : null,
+        c.origin ? el('span', { className: 'acc-fact' }, [icon('route'), `Arriva da: ${c.origin}`]) : null,
         data.referrer ? el('span', { className: 'acc-fact' }, [icon('handshake'), 'Portato da ', el('a', { href: data.referrer.href }, [data.referrer.name])]) : null,
         c.phone ? el('a', { className: 'acc-fact', href: 'tel:' + c.phone }, [icon('phone'), c.phone]) : null,
         c.email ? el('a', { className: 'acc-fact', href: 'mailto:' + c.email, 'data-reload': '' }, [icon('envelope'), c.email]) : null,
@@ -84,7 +85,7 @@ function serviceProject(s, canStart) {
     }
     if (canStart && s.startProject) {
         return actionButton('Avvia il progetto', s.startProject, {
-            confirm: `Avviare il progetto "${s.title}" con il suo processo di lavoro? Si creano le fasi e la squadra riceve l'avviso.`,
+            confirm: `Avviare il progetto "${s.title}" con il suo processo di lavoro? Si creano le fasi e la squadra riceve l'avviso. Se c'e' un preventivo da fare, i pagamenti partono quando il cliente accetta.`,
             iconName: 'route',
             variant: 'primary',
         });
@@ -99,6 +100,7 @@ function serviceCard(s, canRenew = true, canStart = false) {
             badge(s.stage.charAt(0).toUpperCase() + s.stage.slice(1), s.stageTone),
         ]),
         el('div', { className: 'acc-service__price' }, [s.price]),
+        s.elements && s.elements.length ? el('div', { className: 'acc-service__meta' }, [`Comprende: ${s.elements.join(', ')}`]) : null,
         el('div', { className: 'acc-service__meta' }, [[s.kind, s.since].filter(Boolean).join(' · ')]),
         el('div', { className: 'acc-service__meta' }, [s.plan]),
         s.renewal ? el('div', { className: `acc-service__renewal acc-service__renewal--${s.renewal.tone}` }, [

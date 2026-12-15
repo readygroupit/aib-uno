@@ -68,6 +68,26 @@ final class EditWorkOrderTypeStepTool extends AbstractProcessChildTool
         ];
     }
 
+    /** "Solo se il cliente ha scelto": gli elementi di questo servizio. */
+    protected function fieldsFromManifest(AbstractModel $model, array $fieldErrors = []): array
+    {
+        $elements = $model->workOrderTypeId !== null
+            ? $this->container->get(\App\Repository\WorkOrderTypeDeliverableRepository::class)->findByWorkOrderType((int) $model->workOrderTypeId)
+            : [];
+        $fields = [];
+        foreach (parent::fieldsFromManifest($model, $fieldErrors) as $field) {
+            if ($field['key'] === 'element_ids') {
+                if ($elements === []) {
+                    continue;
+                }
+                $field['choices'] = array_map(static fn ($e) => ['value' => (string) $e->id, 'label' => (string) $e->label], $elements);
+            }
+            $fields[] = $field;
+        }
+
+        return $fields;
+    }
+
     public function name(): string
     {
         return 'edit_work_order_type_step';

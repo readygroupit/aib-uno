@@ -36,7 +36,7 @@ final class CustomerServiceRepository extends AbstractRepository
     {
         $rows = $this->db->fetchAll(
             "SELECT * FROM customer_services
-             WHERE status != 0 AND stage = 'attivo' AND billing_type = 'ricorrente'
+             WHERE status != 0 AND stage = 'attivo' AND billing_type IN ('ricorrente', 'entrambi')
                AND renewal_date IS NOT NULL AND renewal_date <= :until
              ORDER BY renewal_date",
             ['until' => $until]
@@ -50,7 +50,7 @@ final class CustomerServiceRepository extends AbstractRepository
     {
         $rows = $this->db->fetchAll(
             "SELECT * FROM customer_services
-             WHERE status != 0 AND stage = 'attivo' AND billing_type = 'ricorrente'
+             WHERE status != 0 AND stage = 'attivo' AND billing_type IN ('ricorrente', 'entrambi')
                AND auto_renew = 1 AND renewal_date IS NOT NULL AND renewal_date <= :today
              ORDER BY renewal_date",
             ['today' => $today]

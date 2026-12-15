@@ -109,7 +109,7 @@ $showFrom = $companyAddress !== '' || $companyContacts !== '' || (string) ($comp
                     <?php if ($line['plan']): ?><div class="qp__line-plan">Pagamento: <?= $this->e($line['plan']) ?></div><?php endif; ?>
                 </td>
                 <td class="qp__num"><?= $this->e($line['qty']) ?></td>
-                <td class="qp__num"><?= $this->e($line['unitPrice']) ?><?= $line['period'] ? '<div class="qp__line-plan">' . $this->e($line['period']) . '</div>' : '' ?></td>
+                <td class="qp__num"><?= !empty($line['setup']) ? $this->e($line['setup']) . '<br>+ ' : '' ?><?= $this->e($line['unitPrice']) ?><?= $line['period'] ? '<div class="qp__line-plan">' . $this->e($line['period']) . '</div>' : '' ?></td>
                 <td class="qp__num qp__amount"><?= $this->e($line['amount']) ?></td>
             </tr>
         <?php endforeach; ?>

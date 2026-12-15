@@ -342,7 +342,7 @@ return [
             'Extra' => "Se non e' compresa nel contratto: segnala l'importo, cosi' finisce in fattura.",
         ],
         'customer_services' => [
-            'Servizio' => "Quale servizio ha il cliente e a che punto e'.",
+            'Servizio' => "Quale servizio ha il cliente, quali elementi ha scelto (cambiano l'importo) e a che punto e'.",
             'Durata e rinnovo' => "Una tantum o ricorrente, quando si rinnova e con quanto preavviso: l'assistente avvisa prima della scadenza.",
             'Importi' => "Prezzo al cliente e costo (se c'e' un fornitore): servono a calcolare il margine.",
             'Pagamento' => "Come paga: tutto subito, acconto e saldo, a rate. Le scadenze si creano da qui.",
@@ -355,8 +355,9 @@ return [
             'Contatto' => "L'email e' quella a cui vanno preventivi e avvisi.",
             'Archivi' => "Le cartelle del cliente su Drive o pCloud: si aprono dalla sua scheda.",
             'Rapporto' => "Com'e' il cliente: caldo o freddo, importante o no, il carattere. Lo vede tutta la squadra.",
+            'Da dove arriva' => "Come vi ha conosciuto, come vi ha contattato e chi l'ha presentato.",
             'Quando risentirlo' => "Una data e il motivo: quel giorno l'assistente te lo ricorda.",
-            'Chi lo segue' => "Il responsabile del cliente e chi ce lo ha presentato.",
+            'Chi lo segue' => "Il responsabile del cliente.",
             'Accordo da intermediario' => "Se chi l'ha presentato prende una percentuale: quanto e a quali condizioni.",
             'Dati fiscali' => "Partita IVA, codice SDI e PEC: servono per fatturare.",
             'Note' => "Tutto quello che non sta negli altri campi.",
@@ -430,7 +431,7 @@ return [
             'Date e pagamento' => "Data, validita', pagamento, revisioni comprese e sconto. Il responsabile e' chi lo segue.",
         ],
         'quote_lines' => [
-            'Riga' => "Una voce del preventivo: scegli il servizio (porta descrizione e prezzo) o scrivila a mano.",
+            'Riga' => "Una voce del preventivo: scegli il servizio e gli elementi che vuole il cliente (portano descrizione e prezzo), o scrivila a mano.",
             'Prezzo' => "Quantita' e prezzo; se e' ricorrente, ogni quanto.",
             'Pagamento' => "Come si paga questa voce: tutto, acconto e saldo, a rate.",
         ],
@@ -446,7 +447,7 @@ return [
             'Uso' => "Per quale servizio si usa e quanti giorni dura di solito.",
         ],
         'work_order_type_steps' => [
-            'Fase' => "Il nome della fase, cosa si fa e la lista delle cose da spuntare (una per riga).",
+            'Fase' => "Il nome della fase, se fa parte della commessa o del lavoro, cosa si fa e le cose da spuntare (una per riga). Puo' valere solo per certi elementi del servizio.",
             'Chi e come' => "Il tipo di fase (lavoro, approvazione, appuntamento...), il ruolo a cui tocca e quando si chiude da sola.",
             'Quando e quanto' => "L'ordine, quanti giorni dopo l'inizio e quanto tempo ci vuole.",
         ],
@@ -466,8 +467,8 @@ return [
             'Chi e quando' => "Chi la fissa e dopo quale fase. Puo' creare l'appuntamento in calendario.",
         ],
         'work_order_type_deliverables' => [
-            'Cosa si consegna' => "Una cosa che riceve il cliente alla fine.",
-            'Uso' => "Se c'e' sempre o solo quando la si aggiunge al progetto.",
+            'Elemento' => "Una parte del servizio che il cliente puo' comprare, con il suo prezzo. Alla fine e' anche una cosa da consegnare.",
+            'Uso' => "Obbligatorio: c'e' sempre. Gia' scelto: parte spuntato ma si puo' togliere.",
         ],
         'work_order_members' => [
             'Nella squadra' => "Un collega nel progetto e il suo ruolo: le fasi di quel ruolo diventano sue.",

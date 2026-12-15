@@ -21,6 +21,7 @@ function renderServiceSummary(data) {
                     el('div', { className: 'acc-profile__tags' }, [badge(s.stage.charAt(0).toUpperCase() + s.stage.slice(1), s.stageTone)]),
                     el('h1', { className: 'acc-profile__name' }, [s.title]),
                     el('div', { className: 'acc-profile__facts' }, facts),
+                    s.elements && s.elements.length ? el('p', { className: 'acc-note' }, [icon('box-open'), `Comprende: ${s.elements.join(', ')}`]) : null,
                 ]),
                 el('div', { className: 'acc-profile__actions' }, (data.actions || []).map((a) => actionButton(a.label, a.action, { confirm: a.confirm, variant: a.variant }))),
             ]),
@@ -34,7 +35,7 @@ function renderServiceSummary(data) {
             el('div', { className: 'acc-section__head' }, [el('h2', { className: 'card__title' }, ['Pagamenti di questo servizio'])]),
             data.installments.length
                 ? shortList(data.installments.map((i) => installmentRow(i, { showCustomer: false })))
-                : el('p', { className: 'acc-empty' }, ['Nessun pagamento in programma.']),
+                : el('p', { className: 'acc-empty' }, [s.stage === 'in preventivo' ? 'I pagamenti nascono quando il cliente accetta il preventivo.' : 'Nessun pagamento in programma.']),
         ]),
     ]);
 }

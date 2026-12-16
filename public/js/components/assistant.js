@@ -122,7 +122,7 @@ function renderRules(data) {
 
 // Il piano di una richiesta con piu' cose da fare: si legge tutto, poi
 // si conferma una volta sola. Prima della conferma non e' successo niente.
-const ACTION_ICON = { add_note: 'pen', log_contact: 'handshake', notify: 'bell', add_to_team: 'user', create_task: 'check', create_opportunity: 'lightbulb', create_request: 'comment' };
+const ACTION_ICON = { add_note: 'pen', log_contact: 'handshake', notify: 'bell', add_to_team: 'user', create_task: 'check', create_opportunity: 'lightbulb', create_request: 'comment', assign_service: 'tag', start_project: 'route' };
 
 function renderActionPlan(data) {
     const confirm = data.confirmAction ? el('button', { type: 'button', className: 'btn btn--primary' }, [icon('check'), 'Conferma']) : null;

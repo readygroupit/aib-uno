@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Prompt\Tool;
 
 use App\Assistant\ActionPlanService;
+use App\Assistant\ServicePlanner;
 use App\Core\Container;
 use App\Prompt\PromptConversationalInterface;
 use App\Prompt\PromptToolInterface;
@@ -38,7 +39,10 @@ final class PlanActionsTool implements PromptToolInterface, PromptConversational
             . "e per ogni cosa detta il passo giusto. Esempio: \"ho sentito Rossi, vuole rifare il sito entro febbraio, budget circa 2000, risentiamoci martedi', "
             . "non e' contento dei social, e mi ha chiesto di cambiare il numero sul volantino\" = log_contact (telefono, mood scontento, next_step 'sentirlo per il sito', next_date martedi') "
             . "+ create_opportunity (title 'Rifacimento sito', budget '2000 euro', deadline fine febbraio) + add_note (preferenza/nota: non contento dei social) "
-            . "+ create_request (title 'Cambiare il numero sul volantino', request_kind modifica). Non usarlo per cercare o mostrare dati.";
+            . "+ create_request (title 'Cambiare il numero sul volantino', request_kind modifica). "
+            . "Anche per ASSOCIARE, assegnare o vendere un servizio del listino a un cliente e per AVVIARE il progetto. Esempio: \"associa brand identity ad Azienda Test, "
+            . "solo logo e social, e avvia il progetto\" = un solo passo assign_service (customer 'Azienda Test', service 'brand identity', elements ['logo', 'social'], "
+            . "elements_mode 'solo', start_project true). Se il servizio e' gia' del cliente e va solo avviato: start_project. Non usarlo per cercare o mostrare dati.";
     }
 
     public function inputSchema(): array
@@ -52,7 +56,7 @@ final class PlanActionsTool implements PromptToolInterface, PromptConversational
                     'items' => [
                         'type' => 'object',
                         'properties' => [
-                            'action' => ['type' => 'string', 'enum' => ActionPlanService::ACTIONS, 'description' => "add_note: idea/decisione/preferenza/nota nel diario del cliente (roadmap se e' un'idea da portare avanti). log_contact: un incontro, una call, un messaggio con il cliente. notify: avvisare colleghi. add_to_team: mettere colleghi nella squadra del cliente. create_task: un'attivita' da fare. create_opportunity: il cliente vuole un lavoro nuovo (diventa un contatto da seguire). create_request: il cliente chiede una modifica o una cosa su un lavoro in corso."],
+                            'action' => ['type' => 'string', 'enum' => ActionPlanService::ACTIONS, 'description' => "add_note: idea/decisione/preferenza/nota nel diario del cliente (roadmap se e' un'idea da portare avanti). log_contact: un incontro, una call, un messaggio con il cliente. notify: avvisare colleghi. add_to_team: mettere colleghi nella squadra del cliente. create_task: un'attivita' da fare. create_opportunity: il cliente vuole un lavoro nuovo (diventa un contatto da seguire). create_request: il cliente chiede una modifica o una cosa su un lavoro in corso. assign_service: associare un servizio del listino al cliente (con start_project se va avviato anche il progetto). start_project: avviare il progetto di un servizio che il cliente ha gia'."],
                             'customer' => ['type' => 'string', 'description' => 'Nome del cliente come detto (es. "della rocca").'],
                             'project' => ['type' => 'string', 'description' => 'Titolo del progetto se nominato; vuoto = il progetto aperto del cliente, se ce n\'e\' uno.'],
                             'title' => ['type' => 'string', 'description' => "Titolo breve (es. 'Il bollino'). Per create_task cosa fare."],
@@ -73,6 +77,14 @@ final class PlanActionsTool implements PromptToolInterface, PromptConversational
                             'deadline' => ['type' => 'string', 'description' => 'YYYY-MM-DD: per create_opportunity e create_request, entro quando lo vuole il cliente.'],
                             'request_kind' => ['type' => 'string', 'enum' => \App\ClientRequests\EmailReader::KINDS],
                             'priority' => ['type' => 'string', 'enum' => \App\ClientRequests\EmailReader::priorities()],
+                            'service' => ['type' => 'string', 'description' => "Per assign_service e start_project: il nome del servizio come detto (es. 'brand identity')."],
+                            'elements' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => "Per assign_service: gli elementi del servizio nominati, uno per voce (es. 'logo', 'social'). Vuoto se non ne nomina."],
+                            'elements_mode' => ['type' => 'string', 'enum' => ServicePlanner::MODES, 'description' => "solo: vuole quelli nominati; in aggiunta: quelli consigliati piu' i nominati ('anche i social'); senza: i consigliati meno i nominati; tutti: il servizio completo."],
+                            'start_project' => ['type' => 'boolean', 'description' => "Per assign_service: true solo se chiede di avviare il progetto."],
+                            'price' => ['type' => 'number', 'description' => "Per assign_service: l'importo in euro, solo se lo dice l'operatore. Mai inventarlo."],
+                            'payment_plan' => ['type' => 'string', 'enum' => ServicePlanner::PLANS, 'description' => 'Solo se detto.'],
+                            'deposit_percent' => ['type' => 'number', 'description' => "L'acconto in percentuale, solo se detto."],
+                            'installments' => ['type' => 'integer', 'description' => 'Numero di rate, solo se detto.'],
                             'possible_extra' => ['type' => 'boolean', 'description' => "Per create_request: se sembra fuori da cio' che e' compreso."],
                         ],
                         'required' => ['action'],

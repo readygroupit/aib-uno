@@ -87,26 +87,7 @@ final class WorkOrdersController extends AbstractEntityController
 
     protected function afterCreate(int $id): void
     {
-        // Un processo con la parte commerciale (fasi che si chiudono col
-        // preventivo) parte dal primo contatto, anche se nel form e' rimasto
-        // "da avviare".
-        $order = $this->repository()->find($id);
-        if ($order instanceof WorkOrder && $order->stage === 'da avviare' && $order->quoteId === null
-            && $this->container->get(\App\Work\ProcessService::class)->startsCommercial($order->workOrderTypeId !== null ? (int) $order->workOrderTypeId : null)) {
-            $this->repository()->update($id, ['stage' => 'contatto']);
-        }
-        $this->service()->createStepsFromType($id);
-        // Le cartelle sul Drive (cliente / progetto / sottocartelle del processo), se il Drive e' collegato in
-        // scrittura. Se non riesce, il progetto c'e' lo stesso: si rifanno dal pulsante nella sua pagina.
-        if (\App\Documents\DocumentService::isInstalled()) {
-            $documents = $this->container->get(\App\Documents\DocumentService::class);
-            if ($documents->isReady() && $documents->store()->canWrite()) {
-                try {
-                    $documents->ensureProjectFolders($id);
-                } catch (\App\Connector\ConnectorException) {
-                }
-            }
-        }
+        $this->container->get(\App\Work\ProjectStarter::class)->prepare($id);
     }
 
     protected function componentsAfterCreate(int $id): array
@@ -189,45 +170,10 @@ final class WorkOrdersController extends AbstractEntityController
 
             return;
         }
-        $existing = $this->repository()->findByCustomerService((int) $service->id);
-        if ($existing !== null) {
-            $this->json(['ok' => true, 'open' => '/commesse/' . $existing->id, 'message' => "Il progetto di questo servizio c'e' gia'."]);
-
-            return;
-        }
-        $type = $service->serviceId !== null
-            ? $this->container->get(\App\Repository\WorkOrderTypeRepository::class)->findByService((int) $service->serviceId)
-            : null;
-        if ($type === null || $type->stage === 'non in uso') {
-            $this->json(['ok' => false, 'message' => 'Questo servizio non ha un processo di lavoro: definiscilo in Amministrazione > Servizi, scheda "Processo di lavoro".'], 422);
-
-            return;
-        }
-        // Venduto con un preventivo gia' accettato: la commessa e' fatta, si parte dal lavoro.
-        $commessa = $this->container->get(\App\Work\CommessaService::class);
-        $quote = $commessa->acceptedQuoteOf((int) $service->id);
-        $commercial = $quote === null && $this->container->get(\App\Work\ProcessService::class)->startsCommercial((int) $type->id);
-        $customer = $this->container->get(\App\Repository\CustomerRepository::class)->find((int) $service->customerId);
-        $id = $this->repository()->insert([
-            'quote_id' => $quote?->id,
-            'source_channel' => $customer?->contactChannel,
-            'customer_id' => $service->customerId,
-            'work_order_type_id' => $type->id,
-            'customer_service_id' => $service->id,
-            'title' => mb_substr((string) ($service->title ?: $type->name), 0, 190),
-            'stage' => $commercial ? 'contatto' : 'da avviare',
-            'priority' => 'normale',
-            'start_date' => date('Y-m-d'),
-            'owner_user_id' => $this->container->get(\App\Service\AuthService::class)->currentUserId(),
-        ]);
-        $this->afterCreate($id);
-        $waiting = false;
-        if ($commercial) {
-            $waiting = $commessa->startNegotiation((int) $service->id);
-        } elseif ($quote !== null) {
-            $commessa->closeSale($id);
-        }
-        $this->json(['ok' => true, 'open' => '/commesse/' . $id, 'message' => "Progetto avviato con il processo \u{ab}{$type->name}\u{bb}: la squadra ha ricevuto l'avviso." . ($waiting ? ' I pagamenti partono quando il cliente accetta il preventivo.' : '')]);
+        $result = $this->container->get(\App\Work\ProjectStarter::class)->fromService($service);
+        $this->json($result['ok']
+            ? ['ok' => true, 'open' => '/commesse/' . $result['id'], 'message' => $result['message']]
+            : ['ok' => false, 'message' => $result['message']], $result['ok'] ? 200 : 422);
     }
 
     public function fromIdeaAction(): void

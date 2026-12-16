@@ -24,7 +24,7 @@ return [
                 'Ogni scheda dice a chi tocca; un clic porta dove si fa.',
                 '"Tutti i tuoi agenti" apre la pagina completa, con quello che hanno fatto per te.',
             ],
-            'tip' => "Le cose arrivano da sole: le regole controllano ogni ora fasi, date, pagamenti, clienti da risentire. La stellina AI segna quello che l'assistente ha scritto o letto con l'AI (un sollecito sul cliente, un'email letta). Per raccontare una telefonata tocca il microfono e parla: \"ho sentito Rossi, vuole rifare il sito...\".",
+            'tip' => "Le cose arrivano da sole: le regole controllano ogni ora fasi, date, pagamenti, clienti da risentire. La stellina AI segna quello che l'assistente ha scritto o letto con l'AI (un sollecito sul cliente, un'email letta). Per raccontare una telefonata tocca il microfono e parla: \"ho sentito Rossi, vuole rifare il sito...\". Per un servizio scrivi: \"associa brand identity ad Azienda Test, solo logo e social, e avvia il progetto\": vedi cosa sto per fare e confermi.",
         ],
         'assistant-cases' => [
             'title' => 'Clienti da guardare',

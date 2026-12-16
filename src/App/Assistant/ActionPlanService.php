@@ -33,7 +33,7 @@ use App\Service\AuthService;
  */
 final class ActionPlanService
 {
-    public const ACTIONS = ['add_note', 'log_contact', 'notify', 'add_to_team', 'create_task', 'create_opportunity', 'create_request'];
+    public const ACTIONS = ['add_note', 'log_contact', 'notify', 'add_to_team', 'create_task', 'create_opportunity', 'create_request', ServicePlanner::ASSIGN, ServicePlanner::START];
 
     private const PERMISSIONS = [
         'add_note' => 'client_knowledge.create',
@@ -43,6 +43,8 @@ final class ActionPlanService
         'create_task' => 'tasks.create',
         'create_opportunity' => 'work_orders.create',
         'create_request' => 'client_requests.create',
+        ServicePlanner::ASSIGN => 'customer_services.create',
+        ServicePlanner::START => 'work_orders.create',
     ];
 
     private const PACKAGES = [
@@ -53,6 +55,8 @@ final class ActionPlanService
         'create_task' => 'tasks',
         'create_opportunity' => 'work_orders',
         'create_request' => 'client_requests',
+        ServicePlanner::ASSIGN => 'customer_services',
+        ServicePlanner::START => 'customer_services',
     ];
 
     private Container $container;
@@ -75,6 +79,7 @@ final class ActionPlanService
         $installed = PackageCatalogService::installedNames();
         $auth = $this->container->get(AuthService::class);
         $lastCustomer = null;
+        $steps = self::joinServiceSteps($steps);
 
         foreach ($steps as $index => $step) {
             $action = (string) ($step['action'] ?? '');
@@ -105,10 +110,27 @@ final class ActionPlanService
                 $people[(int) $user->id] = trim("{$user->firstName} {$user->lastName}");
             }
 
-            $needsCustomer = in_array($action, ['add_note', 'log_contact', 'add_to_team', 'create_opportunity', 'create_request'], true);
+            $needsCustomer = in_array($action, ['add_note', 'log_contact', 'add_to_team', 'create_opportunity', 'create_request', ServicePlanner::ASSIGN, ServicePlanner::START], true);
             if ($needsCustomer && $customer === null) {
                 $problems[] = "Passo {$n}: serve un cliente.";
                 continue;
+            }
+
+            // I servizi muovono soldi e progetti: cliente certo, servizio ed elementi del listino.
+            $sale = null;
+            if (in_array($action, [ServicePlanner::ASSIGN, ServicePlanner::START], true)) {
+                $said = trim((string) ($step['customer'] ?? ''));
+                $alike = $said !== '' ? $this->alikeCustomers($said, $customer) : [];
+                if ($alike !== []) {
+                    $problems[] = "Passo {$n}: quale cliente? " . implode(', ', array_map(static fn (string $c) => "\u{ab}{$c}\u{bb}", $alike)) . '.';
+                    continue;
+                }
+                $resolvedSale = $this->container->get(ServicePlanner::class)->resolve($action, $step, $customer);
+                if ($resolvedSale['data'] === null) {
+                    $problems[] = "Passo {$n}: {$resolvedSale['problem']}.";
+                    continue;
+                }
+                $sale = $resolvedSale['data'];
             }
 
             $resolved[] = [
@@ -136,6 +158,7 @@ final class ActionPlanService
                 'requestKind' => in_array($step['request_kind'] ?? null, \App\ClientRequests\EmailReader::KINDS, true) ? $step['request_kind'] : 'altro',
                 'priority' => in_array($step['priority'] ?? null, \App\ClientRequests\EmailReader::priorities(), true) ? $step['priority'] : \App\ClientRequests\EmailReader::defaultPriority(),
                 'possibleExtra' => !empty($step['possible_extra']),
+                'sale' => $sale,
             ];
         }
 
@@ -168,6 +191,7 @@ final class ActionPlanService
                 . " (da contattare: te lo ricorda Ada)",
             'create_request' => "Richiesta di {$where}: \u{ab}{$step['title']}\u{bb} ({$step['requestKind']}, priorita' {$step['priority']}"
                 . ($step['deadline'] !== null ? ', entro il ' . date('d/m/Y', strtotime($step['deadline'])) : '') . ')' . ($step['possibleExtra'] ? ', forse extra' : ''),
+            ServicePlanner::ASSIGN, ServicePlanner::START => $this->container->get(ServicePlanner::class)->describe($step),
             default => $step['action'],
         };
     }
@@ -291,6 +315,12 @@ final class ActionPlanService
                     $this->container->get(\App\ClientRequests\ClientRequestService::class)->sync($requestId);
                     $done[] = 'richiesta segnata';
                     break;
+                case ServicePlanner::ASSIGN:
+                case ServicePlanner::START:
+                    $outcome = $this->container->get(ServicePlanner::class)->run($step);
+                    $done[] = $outcome['done'];
+                    $open = $outcome['open'];
+                    break;
             }
             $open ??= $step['workOrderId'] !== null ? '/commesse/' . $step['workOrderId'] : ($step['customerId'] !== null ? '/clienti/' . $step['customerId'] : null);
         }
@@ -301,6 +331,47 @@ final class ActionPlanService
     public function cancel(string $planId): void
     {
         unset($_SESSION['action_plans'][$planId]);
+    }
+
+    /**
+     * "Associalo" e "avvia il progetto" scritti come due passi per lo stesso
+     * servizio sono uno solo: il secondo cercherebbe un servizio che ancora non c'e'.
+     *
+     * @param list<array<string,mixed>> $steps
+     * @return list<array<string,mixed>>
+     */
+    private static function joinServiceSteps(array $steps): array
+    {
+        $result = [];
+        $assigned = null;
+        foreach ($steps as $step) {
+            $action = $step['action'] ?? null;
+            if ($action === ServicePlanner::START && $assigned !== null) {
+                $same = static fn (string $key) => trim((string) ($step[$key] ?? '')) === ''
+                    || mb_strtolower(trim((string) $step[$key])) === mb_strtolower(trim((string) ($result[$assigned][$key] ?? '')));
+                if ($same('customer') && $same('service')) {
+                    $result[$assigned]['start_project'] = true;
+                    continue;
+                }
+            }
+            $result[] = $step;
+            if ($action === ServicePlanner::ASSIGN) {
+                $assigned = count($result) - 1;
+            }
+        }
+
+        return $result;
+    }
+
+    /** @return list<string> i clienti che potrebbero essere quello detto, se non e' uno solo */
+    private function alikeCustomers(string $name, Customer $found): array
+    {
+        if (strcasecmp($found->displayName(), $name) === 0) {
+            return [];
+        }
+        $matches = $this->container->get(CustomerRepository::class)->searchFreeText(['company_name', 'first_name', 'last_name'], $name, 5, ['company_name']);
+
+        return count($matches) > 1 ? array_map(static fn (Customer $c) => $c->displayName(), $matches) : [];
     }
 
     private function customer(string $name): ?Customer

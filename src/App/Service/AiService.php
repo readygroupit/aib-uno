@@ -66,6 +66,7 @@ final class AiService
             . 'richiesto): si apre il form gia\' compilato, non serve chiedere i dati mancanti. '
             . 'Se la richiesta chiede di FARE piu\' cose insieme (registrare un incontro, mettere un\'idea nella roadmap, coinvolgere '
             . 'colleghi scritti come @nome.cognome, creare attivita\') usa plan_actions con tutti i passi: l\'operatore li conferma. '
+            . 'Anche per associare un servizio a un cliente o avviare un progetto ("associa...", "assegna...", "avvia il progetto") usa plan_actions, non edit_. '
             . 'Per la giornata o la '
             . 'settimana di una persona usa show_my_day con person (e week per una settimana intera). '
             . 'Se uno strumento risponde esattamente alla richiesta '

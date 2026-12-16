@@ -15,6 +15,7 @@ use App\View\Component\ServiceSummaryComponent;
 
 final class EditCustomerServiceTool extends AbstractEditEntityTool
 {
+    private Container $services;
     private AccountOverviewService $overview;
     private CustomerRepository $customers;
     private ServiceSummaryComponent $summary;
@@ -22,6 +23,7 @@ final class EditCustomerServiceTool extends AbstractEditEntityTool
     public function __construct(Container $container)
     {
         parent::__construct($container);
+        $this->services = $container;
         $this->overview = $container->get(AccountOverviewService::class);
         $this->customers = $container->get(CustomerRepository::class);
         $this->summary = $container->get(ServiceSummaryComponent::class);
@@ -112,6 +114,26 @@ final class EditCustomerServiceTool extends AbstractEditEntityTool
             'installments' => $data['installments'],
             'actions' => $actions,
         ])];
+    }
+
+    /**
+     * Dalla chat: la descrizione parte dal nome del servizio. Gli elementi
+     * detti a parole non sono id: si lascia la scelta consigliata del form.
+     */
+    protected function newFormLink(array $values): array
+    {
+        if (isset($values['element_ids']) && preg_match('/^\d+(,\d+)*$/', (string) (is_scalar($values['element_ids']) ? $values['element_ids'] : '')) !== 1) {
+            unset($values['element_ids']);
+        }
+        if (empty($values['title']) && !empty($values['service_id']) && is_scalar($values['service_id'])) {
+            $id = $this->services->get(\App\Support\ReferenceResolver::class)->resolve('/riferimenti/services/cerca', (string) $values['service_id']);
+            $service = $id !== null ? $this->services->get(\App\Repository\ServiceRepository::class)->find($id) : null;
+            if ($service !== null) {
+                $values['title'] = (string) $service->name;
+            }
+        }
+
+        return parent::newFormLink($values);
     }
 
     public function name(): string

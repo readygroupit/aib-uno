@@ -139,6 +139,11 @@
     border-top: var(--hairline);
 }
 
+/* La fascia "Modalita' prova" resta sotto al pannello: copriva il pulsante per chiuderlo. */
+html.has-drawer .test-banner {
+    z-index: 1;
+}
+
 html.has-drawer,
 html.has-drawer body {
     overflow: hidden;

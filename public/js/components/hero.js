@@ -1,6 +1,7 @@
 import { el } from '../dom.js';
-import { isDrawerUrl, openDrawer } from '../drawer.js';
+import { closeDrawer, isDrawerUrl, openDrawer } from '../drawer.js';
 import { ensurePageHelp } from '../page-help.js';
+import { pageTrail } from '../page-trail.js';
 import { icon } from '../icons.js';
 import { mountComponents } from './registry.js';
 import { personAvatar } from '../avatars.js';
@@ -100,27 +101,9 @@ function renderResultsEntry(panel, entry) {
     panel.textContent = '';
     if (!entry) return;
 
-    if (resultsHistoryIndex > 0) {
-        // Solo il chevron, in un quadratino - non piu' un link a piena
-        // riga con etichetta (segnalato dall'utente: costava una riga
-        // intera per un gesto che dovrebbe stare vicino al titolo del
-        // risultato). Il testo resta nel title/aria-label per chi usa
-        // uno screen reader.
-        panel.appendChild(
-            el(
-                'button',
-                {
-                    type: 'button',
-                    className: 'results-panel__back',
-                    title: 'Torna alla schermata precedente',
-                    // Stesso effetto del tasto indietro del browser: ogni
-                    // schermata e' una voce della sua cronologia (pushEntry).
-                    onClick: () => window.history.back(),
-                },
-                [icon('chevron-left'), el('span', {}, ['Indietro'])]
-            )
-        );
-    }
+    // "Indietro" e il percorso, su ogni pagina (anche quella aperta per prima).
+    const trail = pageTrail(entry.url || null, resultsHistoryIndex > 0);
+    if (trail) panel.appendChild(trail);
 
     mountComponents(panel, entry.components);
     // "Come funziona questa pagina": lo stesso pulsante su ogni pagina.
@@ -214,6 +197,7 @@ function renderTranscript(container) {
 // il browser ha GIA' cambiato l'url, es. da popstate).
 function goToIndex(index) {
     if (index < 0 || index >= resultsHistory.length) return;
+    rememberScroll();
     resultsHistoryIndex = index;
     const entry = resultsHistory[index];
     showEntry(entry);
@@ -221,10 +205,40 @@ function goToIndex(index) {
     window.history.pushState({ unoEntry: entry.id }, '', entry.url || window.location.pathname);
 }
 
+// Da computer scorre il pannello dei risultati, su tablet e telefono la
+// pagina intera (hero.css): si ricordano tutti e due, cosi' tornando a un
+// elenco lungo ci si ritrova dove si era.
+function rememberScroll() {
+    const entry = resultsHistory[resultsHistoryIndex];
+    if (entry) entry.scroll = { panel: resultsPanel.scrollTop, page: window.scrollY };
+}
+
+function restoreScroll(entry) {
+    const scroll = entry.scroll || { panel: 0, page: 0 };
+    const apply = () => {
+        resultsPanel.scrollTop = scroll.panel;
+        window.scrollTo(0, scroll.page);
+    };
+    apply();
+    // Con il tasto indietro il browser rimette una sua posizione, presa
+    // quando la pagina era gia' cambiata: la nostra viene dopo.
+    requestAnimationFrame(apply);
+}
+
+// Una schermata nuova si legge dall'inizio, anche se si era in fondo a un elenco.
+function scrollToStart() {
+    resultsPanel.scrollTop = 0;
+    const top = resultsPanel.getBoundingClientRect().top;
+    // Sotto la fascia "Modalita' prova", se c'e'.
+    const margin = document.querySelector('.test-banner') ? 40 : 12;
+    if (top < 0) window.scrollTo(0, window.scrollY + top - margin);
+}
+
 // Una schermata gia' vista: subito la copia in memoria, poi, se nel
 // frattempo si e' salvato qualcosa, quella aggiornata dal server.
 function showEntry(entry) {
     renderResultsEntry(resultsPanel, entry);
+    restoreScroll(entry);
     if (!entry.url || (entry.version ?? 0) >= dataVersion) return;
 
     const version = dataVersion;
@@ -247,6 +261,7 @@ function showEntry(entry) {
 // Nuova schermata nello storico (risposta del prompt o link aperto dentro
 // i risultati): la mostra e la aggiunge alla cronologia del browser.
 function pushEntry(entry) {
+    rememberScroll();
     entry.id = nextEntryId++;
     entry.version = dataVersion;
     resultsHistory = resultsHistory.slice(0, resultsHistoryIndex + 1);
@@ -256,6 +271,7 @@ function pushEntry(entry) {
     }
     resultsHistoryIndex = resultsHistory.length - 1;
     renderResultsEntry(resultsPanel, entry);
+    scrollToStart();
     renderTranscript(messagesEl);
     window.history.pushState({ unoEntry: entry.id }, '', entry.url || window.location.pathname);
 }
@@ -292,7 +308,6 @@ export function openInPanel(href, exchange = {}) {
                 entities: extractEntities(data.components),
                 url: extractUrl(data.components) || href,
             });
-            resultsPanel.scrollTop = 0;
         })
         .catch(() => window.location.assign(href));
 }
@@ -841,6 +856,8 @@ export function mountPromptShell(root, initialComponents) {
     // aggiungerlo allo storico (evita di confondere l'ordine di un
     // tasto indietro con una nuova voce).
     window.addEventListener('popstate', (event) => {
+        // Con un pannello aperto, il tasto indietro non deve lasciarlo sopra un'altra pagina.
+        closeDrawer();
         const entryId = event.state ? event.state.unoEntry : undefined;
         const byId = entryId === undefined ? -1 : resultsHistory.findIndex((entry) => entry.id === entryId);
         if (byId !== -1) {
@@ -863,7 +880,7 @@ export function mountPromptShell(root, initialComponents) {
         fetch(path, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
             .then((res) => res.json())
             .then((data) => {
-                renderResultsEntry(resultsPanel, { components: data.components || [] });
+                renderResultsEntry(resultsPanel, { components: data.components || [], url: path });
             })
             .catch(() => {});
     });

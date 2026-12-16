@@ -420,8 +420,32 @@
     display: flex;
     flex-direction: column;
     gap: 16px;
+}
+
+/* L'anteprima resta in vista mentre si scorre l'elenco: e' lo spazio a
+   fermarsi, non il riquadro (dentro uno spazio alto quanto lui non si
+   muoverebbe). Se e' piu' alta dello schermo scorre da sola. */
+.claim-table__detail-slot {
+    flex: none;
     position: sticky;
-    top: 20px;
+    top: 16px;
+    max-height: calc(100vh - 100px);
+    overflow-y: auto;
+    border-radius: var(--radius-lg);
+}
+
+.claim-table__detail-slot:empty {
+    display: none;
+}
+
+/* Nel pannello laterale (tablet e telefono, vedi drawer.js). */
+.drawer .claim-detail {
+    width: 100%;
+    margin-bottom: 16px;
+}
+
+.drawer .claim-detail__close {
+    display: none;
 }
 
 .claim-detail__empty {
@@ -627,9 +651,9 @@
         flex-direction: column;
     }
 
-    .claim-detail {
-        width: 100%;
-        position: static;
+    /* Al tocco l'anteprima si apre nel pannello laterale. */
+    .claim-table__detail-slot {
+        display: none;
     }
 
     .claim-table__row-grid {

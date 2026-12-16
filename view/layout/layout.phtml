@@ -102,6 +102,11 @@ $unoShowOnboarding = isset($_SESSION['user']['id']) && !($_SESSION['user']['onbo
     <script>window.UNO_CAN_CONFIGURE = <?= json_encode(in_array('users.manage', $_SESSION['user']['permissions'] ?? [], true) && in_array('connectors', \App\Package\PackageCatalogService::installedNames(), true)) ?>;</script>
     <!-- Testi della Guida di QUESTO progetto (vedi config/guide.php, onboarding.js). -->
     <script>window.UNO_GUIDE = <?= json_encode(is_file(CONFIG_PATH . '/guide.php') ? require CONFIG_PATH . '/guide.php' : [], JSON_HEX_TAG | JSON_UNESCAPED_UNICODE) ?>;</script>
+    <!-- Il percorso in cima alle pagine (config/page-trail.php, page-trail.js): solo quelle che chi e' collegato puo' aprire. -->
+    <script>window.UNO_PAGES = <?= json_encode((object) array_filter(
+        isset($_SESSION['user']['id']) && is_file(CONFIG_PATH . '/page-trail.php') ? require CONFIG_PATH . '/page-trail.php' : [],
+        static fn (array $page) => !isset($page['permission']) || in_array($page['permission'], $_SESSION['user']['permissions'] ?? [], true)
+    ), JSON_HEX_TAG | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?>;</script>
     <script>window.UNO_DASHBOARD_HOME = <?= json_encode(APP_HAS_DASHBOARD) ?>;</script>
     <script>window.UNO_APP_NAME = <?= json_encode(APP_NAME) ?>;</script>
     <!-- Loghi dell'azienda (BrandingService): in cima al prompt, vedi hero.js. -->

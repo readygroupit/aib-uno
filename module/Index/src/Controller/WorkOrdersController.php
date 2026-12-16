@@ -199,7 +199,7 @@ final class WorkOrdersController extends AbstractEntityController
             ? $this->container->get(\App\Repository\WorkOrderTypeRepository::class)->findByService((int) $service->serviceId)
             : null;
         if ($type === null || $type->stage === 'non in uso') {
-            $this->json(['ok' => false, 'message' => 'Questo servizio non ha un processo di lavoro: definiscilo in Vendite > Servizi, scheda "Processo di lavoro".'], 422);
+            $this->json(['ok' => false, 'message' => 'Questo servizio non ha un processo di lavoro: definiscilo in Amministrazione > Servizi, scheda "Processo di lavoro".'], 422);
 
             return;
         }

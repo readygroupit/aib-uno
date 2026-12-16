@@ -1,6 +1,7 @@
 import { registerComponent, renderComponent } from './registry.js';
 import { el, createSlidingIndicator } from '../dom.js';
 import { icon } from '../icons.js';
+import { closeDrawer, isCompactScreen, openDrawerNode } from '../drawer.js';
 import { badge, suggestionBox, avatar } from '../accounts-ui.js';
 
 // Stesso impianto di claim-table (lista a sinistra, dettaglio a destra,
@@ -197,6 +198,10 @@ function renderCustomerList(data) {
         closed = false;
         body.querySelectorAll('.claim-table__row').forEach((n) => n.classList.toggle('is-selected', n.dataset.id === String(row.id)));
         renderDetail();
+        // Su tablet e telefono l'anteprima si apre sopra l'elenco: sotto non si vedrebbe.
+        if (isCompactScreen()) {
+            openDrawerNode(row.relationship || 'Cliente', detailPanel(row, showBilling, () => closeDrawer()), body.querySelector('.claim-table__row.is-selected'));
+        }
     }
 
     function renderRows() {

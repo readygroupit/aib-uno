@@ -1,6 +1,7 @@
 import { registerComponent, renderComponent } from './registry.js';
 import { el, createSlidingIndicator } from '../dom.js';
 import { icon } from '../icons.js';
+import { closeDrawer, isCompactScreen, openDrawerNode } from '../drawer.js';
 
 function avatar(row, size) {
     const className = `claim-avatar claim-avatar--${size} ` + (row.isCompany ? 'claim-avatar--company' : 'claim-avatar--personal');
@@ -225,6 +226,10 @@ function renderClaimTable(data) {
             rowEl.classList.toggle('is-selected', rowEl.dataset.id === String(row.id));
         });
         renderDetail();
+        // Su tablet e telefono l'anteprima si apre sopra l'elenco: sotto non si vedrebbe.
+        if (isCompactScreen()) {
+            openDrawerNode('Pratica', renderDetailPanel(row, () => closeDrawer()), body.querySelector('.claim-table__row.is-selected'));
+        }
     }
 
     function renderRows(filterValue, query) {

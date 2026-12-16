@@ -53,7 +53,7 @@ export function closeDrawer({ reload = false } = {}) {
     document.removeEventListener('keydown', onKeydown);
     document.documentElement.classList.remove('has-drawer');
     setTimeout(() => overlay.remove(), 200);
-    if (opener && opener.isConnected) opener.focus();
+    if (opener && opener.isConnected) opener.focus({ preventScroll: true });
     if (reload) reloadCurrentScreen();
 }
 
@@ -79,28 +79,8 @@ function fill(body, titleEl, components) {
     }, 60);
 }
 
-export async function openDrawer(href, opener = null) {
-    let data;
-    try {
-        const res = await fetch(href, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
-        if (!(res.headers.get('content-type') || '').includes('json')) throw new Error('not json');
-        data = await res.json();
-    } catch (e) {
-        window.location.assign(href);
-        return;
-    }
-    const components = data.components || [];
-    if (!components.length) {
-        window.location.assign(href);
-        return;
-    }
-
-    if (current) {
-        fill(current.body, current.titleEl, components);
-        current.href = href;
-        return;
-    }
-
+// Il pannello vuoto, gia' aperto sopra la pagina.
+function buildDrawer(href, opener) {
     const titleEl = el('h2', { className: 'drawer__title', id: 'drawer-title' }, ['']);
     const close = el('button', { type: 'button', className: 'drawer__close', 'aria-label': 'Chiudi' }, [icon('close')]);
     const body = el('div', { className: 'drawer__body' });
@@ -133,8 +113,51 @@ export async function openDrawer(href, opener = null) {
     document.documentElement.classList.add('has-drawer');
     document.addEventListener('keydown', onKeydown);
     current = { overlay, body, titleEl, href, opener };
-    fill(body, titleEl, components);
     requestAnimationFrame(() => overlay.classList.add('is-open'));
+    return current;
+}
+
+/**
+ * Un contenuto gia' pronto nel pannello, senza chiederlo al server: su
+ * tablet e telefono l'anteprima di una riga (clienti, pratiche), che da
+ * computer sta accanto all'elenco.
+ */
+export function openDrawerNode(title, node, opener = null) {
+    const drawer = current || buildDrawer(null, opener);
+    drawer.href = null;
+    drawer.titleEl.textContent = title;
+    drawer.body.replaceChildren(node);
+}
+
+/** Schermo stretto: l'anteprima accanto all'elenco non ci sta (claim-table.css). */
+export function isCompactScreen() {
+    return window.matchMedia('(max-width: 960px)').matches;
+}
+
+export async function openDrawer(href, opener = null) {
+    let data;
+    try {
+        const res = await fetch(href, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+        if (!(res.headers.get('content-type') || '').includes('json')) throw new Error('not json');
+        data = await res.json();
+    } catch (e) {
+        window.location.assign(href);
+        return;
+    }
+    const components = data.components || [];
+    if (!components.length) {
+        window.location.assign(href);
+        return;
+    }
+
+    if (current) {
+        fill(current.body, current.titleEl, components);
+        current.href = href;
+        return;
+    }
+
+    const { body, titleEl } = buildDrawer(href, opener);
+    fill(body, titleEl, components);
 }
 
 /**
@@ -144,6 +167,10 @@ export async function openDrawer(href, opener = null) {
 export async function refreshDrawer() {
     if (!current) return false;
     const { href } = current;
+    if (!href) {
+        closeDrawer({ reload: true });
+        return true;
+    }
     try {
         const res = await fetch(href, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
         const data = await res.json();

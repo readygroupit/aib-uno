@@ -1,4 +1,8 @@
 <section class="card">
     <h1 class="card__title">404 &mdash; Pagina non trovata</h1>
     <p><?= $this->e($exception->getMessage()) ?></p>
+    <p style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px;">
+        <a class="btn btn--primary" href="/">Vai alla home</a>
+        <button type="button" class="btn btn--secondary" onclick="history.back()">Torna indietro</button>
+    </p>
 </section>
